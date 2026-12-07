@@ -30,7 +30,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           QUALITY_RESULTS: ${{ toJSON(needs) }}
   web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     env: {DATABASE_URL: 'postgres://chat@127.0.0.1:5432/chat'}
     steps:
