@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use crate::error::{AppError, AppResult};
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Claims { pub sub: Uuid, pub device: Uuid, pub exp: usize, pub iat: usize }
 
 pub fn issue(secret: &str, user_id: Uuid, device_id: Uuid) -> AppResult<String> {
@@ -32,6 +32,18 @@ mod tests {
         assert_eq!(claims.device, device);
         assert!(claims.exp > claims.iat);
         assert!(matches!(verify("another-secret-that-is-long-enough", &token), Err(AppError::Unauthorized)));
+    }
+
+    #[test]
+    fn token_with_string_expiration_is_rejected() {
+        let secret = "a-secret-that-is-long-enough-for-tests";
+        let claims = serde_json::json!({
+            "sub": Uuid::new_v4(), "device": Uuid::new_v4(),
+            "iat": Utc::now().timestamp(),
+            "exp": (Utc::now() + Duration::minutes(15)).timestamp().to_string(),
+        });
+        let token = encode(&Header::default(), &claims, &EncodingKey::from_secret(secret.as_bytes())).unwrap();
+        assert!(matches!(verify(secret, &token), Err(AppError::Unauthorized)));
     }
 
     #[test]

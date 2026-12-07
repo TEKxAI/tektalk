@@ -39,7 +39,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with: {tool: "cargo-audit@0.22.2"}
       - name: Audit dependencies and fail on vulnerabilities on every trigger
-        run: cargo audit --ignore RUSTSEC-2023-0071
+        run: cargo audit
   filesystem:
     permissions: {contents: read, security-events: write}
     runs-on: ubuntu-latest
