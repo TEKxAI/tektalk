@@ -1,5 +1,7 @@
 #pragma once
 #include "../Data/ApiClient.h"
+#include "../Domain/ClientLogic.h"
+#include <iterator>
 #include <wincrypt.h>
 #include <filesystem>
 #include <fstream>
@@ -55,9 +57,10 @@ class SecretChat final {
     }
 public:
     explicit SecretChat(Tokens tokens):tokens_(std::move(tokens)) {
+        if(!LooksLikeUuid(tokens_.user_id.c_str())||!LooksLikeUuid(tokens_.device_id.c_str()))throw winrt::hresult_error(E_INVALIDARG,L"Invalid Secret Chat account identity");
         module_=LoadLibraryW(L"tektalk_client_core.dll");if(!module_)throw winrt::hresult_error(E_FAIL,L"Rust Core unavailable");
         try {
-            auto local=_wgetenv(L"LOCALAPPDATA");if(!local)throw winrt::hresult_error(E_FAIL,L"Local application data unavailable");
+            DWORD size=GetEnvironmentVariableW(L"LOCALAPPDATA",nullptr,0);if(!size)throw winrt::hresult_error(E_FAIL,L"Local application data unavailable");std::wstring local(size,L'\0');auto count=GetEnvironmentVariableW(L"LOCALAPPDATA",local.data(),size);if(!count||count>=size)throw winrt::hresult_error(E_FAIL,L"Local application data unavailable");local.resize(count);
             auto root=std::filesystem::path(local)/L"TEKtalk"/L"Secret";std::filesystem::create_directories(root);file_=root/(std::wstring(tokens_.user_id)+L"-"+std::wstring(tokens_.device_id)+L".bin");
             if(std::filesystem::exists(file_)) {
                 std::ifstream input(file_,std::ios::binary);std::vector<BYTE> bytes((std::istreambuf_iterator<char>(input)),{});DATA_BLOB data{static_cast<DWORD>(bytes.size()),bytes.data()},plain{};

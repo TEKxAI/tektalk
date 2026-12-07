@@ -37,7 +37,7 @@ export class WebSecret {
     const bundle=JSON.parse(core.bundle());
     if(bundle.user_id!==tokens.user_id.toLowerCase() || bundle.device_id!==tokens.device_id.toLowerCase()) {core.free();throw new Error('Secret identity belongs to another device');}
     const instance=new WebSecret();Object.assign(instance,{core,db,key,account,tokens,base,cache:new Map(state?.messages||[]),queue:Promise.resolve(),closed:false});
-    await instance.save();await instance.register();return instance;
+    try {await instance.save();await instance.register();return instance;}catch(error){core.free();db.close();throw error;}
   }
   close() {this.closed=true;this.queue.finally(()=>{this.core.free();this.db.close();}).catch(()=>{});}
   run(task) {

@@ -166,7 +166,7 @@ private struct ChatView: View {
             HStack {
                 TextField(L("message.conversation_uuid"), text: $chat.conversation).accessibilityIdentifier("chat.conversation")
                 TextField(L("message.recipient_uuid"), text: $chat.recipient).accessibilityIdentifier("chat.recipient")
-            }.textFieldStyle(.roundedBorder).padding().background(TekDesign.surface)
+            }.textFieldStyle(.roundedBorder).padding().background(TekDesign.surface).disabled(chat.busy)
             HStack {
                 Toggle(L("secret.chat"), isOn: $chat.secretMode).accessibilityIdentifier("chat.secret")
                 if chat.secretMode {

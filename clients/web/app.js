@@ -304,6 +304,7 @@ async function restoreSession() {
   }
 }
 
+$('#secretSettings').addEventListener('click',()=>{const panel=$('#secretControls');panel.hidden=!panel.hidden;$('#secretSettings').setAttribute('aria-expanded',String(!panel.hidden));});
 $('#secretMode').addEventListener('change',()=>{if(secretConversations.has($('#conversationId').value.trim().toLowerCase()))$('#secretMode').checked=true;});
 $('#enableSecret').addEventListener('click',async()=>{
   if(!state.tokens || state.sending)return;const epoch=sessionEpoch;state.sending=true;updateSendButton();

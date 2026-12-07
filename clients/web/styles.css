@@ -46,3 +46,5 @@ dl{margin:16px 0}dl>div{display:flex;justify-content:space-between;gap:20px;padd
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 .secret-controls{display:flex;align-items:center;gap:12px;padding:8px 20px;flex-wrap:wrap}.secret-controls label{display:flex;align-items:center;gap:6px}.secret-controls input[type=checkbox]{width:auto}.secret-controls #secretMembers{flex:1;min-width:160px}
+
+#secretSettings{min-width:44px;padding:8px;flex-shrink:0}.chat-header button[aria-expanded=true]{background:var(--tek-primary-container);color:var(--tek-on-primary-container)}

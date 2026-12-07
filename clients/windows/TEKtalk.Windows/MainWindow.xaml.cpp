@@ -123,7 +123,7 @@ void MainWindow::ShowMessage() {
     for(int i=0;i<5;++i) { RowDefinition row; row.Height(i==3?GridLengthHelper::FromValueAndType(1,GridUnitType::Star):GridLengthHelper::Auto()); messageContent_.RowDefinitions().Append(row); }
     auto heading=Text(Tr(L"Message"),28,true); heading.Margin({24,20,24,12}); messageContent_.Children().Append(heading);
     auto setup=StackPanel(); setup.Padding({24,0,24,8}); setup.Spacing(8); Grid::SetRow(setup,1);
-    conversation_=TextBox(); Aid(conversation_,L"chat.conversation"); conversation_.Header(box_value(Tr(L"ConversationUuid")));
+    conversation_=TextBox(); Aid(conversation_,L"chat.conversation"); conversation_.Header(box_value(Tr(L"ConversationUuid")));conversation_.TextChanged([this](auto&&,auto&&){auto value=conversation_.Text();if(tektalk::LooksLikeUuid(value.c_str())){std::wstring normalized(value);std::transform(normalized.begin(),normalized.end(),normalized.begin(),[](wchar_t c){return static_cast<wchar_t>(std::towlower(c));});if(value!=hstring(normalized))conversation_.Text(hstring(normalized));}});
     recipient_=TextBox(); Aid(recipient_,L"chat.recipient"); recipient_.Header(box_value(Tr(L"RecipientUuid")));
     setup.Children().Append(conversation_); setup.Children().Append(recipient_);
     auto secretRow=StackPanel();secretRow.Orientation(Orientation::Horizontal);secretRow.Spacing(8);

@@ -64,12 +64,12 @@
       </aside>
       <section id="messages" class="tab-panel active">
         <article class="chat-panel">
-          <header class="chat-header"><div><h2 data-i18n="messages">Tin nhắn</h2><p id="chatStatus" role="status" data-i18n="startChat"></p></div><button id="syncHistory" class="secondary" type="submit" form="chatForm" data-i18n="syncHistory">Đồng bộ tin nhắn</button></header>
+          <header class="chat-header"><div><h2 data-i18n="messages">Tin nhắn</h2><p id="chatStatus" role="status" data-i18n="startChat"></p></div><button id="syncHistory" class="secondary" type="submit" form="chatForm" data-i18n="syncHistory">Đồng bộ tin nhắn</button><button id="secretSettings" type="button" class="secondary" aria-controls="secretControls" aria-expanded="false" data-i18n-aria="secretChat" aria-label="Secret Chat">🔒</button></header>
           <div id="chatControls"><form id="chatForm" class="chat-controls">
             <label><span data-i18n="conversationId">ID cuộc trò chuyện</span><input id="conversationId" autocomplete="off" required></label>
             <label><span data-i18n="recipientId">ID người nhận</span><input id="recipientId" autocomplete="off" required></label>
           </form></div>
-          <div class="secret-controls" id="secretControls">
+          <div class="secret-controls" id="secretControls" hidden>
             <label><input type="checkbox" id="secretMode"><span data-i18n="secretChat">Secret Chat</span></label>
             <label><input type="checkbox" id="secretGroup"><span data-i18n="secretGroup">Group</span></label>
             <input id="secretMembers" data-i18n-placeholder="secretMembers" aria-label="Additional member UUIDs">
