@@ -247,6 +247,7 @@ function selectConversation() {
   if (!uuid.test(id) || !uuid.test(recipient)) throw new Error(t('invalidConversation'));
   if (id !== localStorage.getItem('tektalk.conversation')) $('#messageList').replaceChildren();
   localStorage.setItem('tektalk.conversation', id); localStorage.setItem('tektalk.recipient', recipient);
+  if(secretConversations.has(id))$('#secretMode').checked=true;
   renderHistory(); return {id, recipient};
 }
 function showChatError(error) {
@@ -303,6 +304,7 @@ async function restoreSession() {
   }
 }
 
+$('#secretMode').addEventListener('change',()=>{if(secretConversations.has($('#conversationId').value.trim().toLowerCase()))$('#secretMode').checked=true;});
 $('#enableSecret').addEventListener('click',async()=>{
   if(!state.tokens || state.sending)return;const epoch=sessionEpoch;state.sending=true;updateSendButton();
   try{const {id,recipient}=selectConversation();const members=$('#secretMembers').value.split(',').map(v=>v.trim()).filter(Boolean);if(members.some(m=>!uuid.test(m)))throw new Error(t('invalidConversation'));

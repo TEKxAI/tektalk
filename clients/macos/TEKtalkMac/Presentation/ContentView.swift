@@ -196,6 +196,7 @@ private struct ChatView: View {
                     .disabled(chat.busy || chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.padding().background(TekDesign.surface)
         }.onDisappear { chat.remember() }
+        .onChange(of: chat.secretMode) { _, enabled in if !enabled && chat.secretConversations.contains(chat.conversation) { chat.secretMode = true } }
         .task { do { try await session.secretChat().registerDevice() } catch { chat.status = error.localizedDescription } }
     }
     @MainActor private func enableSecret() async {

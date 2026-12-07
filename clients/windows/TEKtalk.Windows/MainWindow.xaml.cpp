@@ -127,7 +127,7 @@ void MainWindow::ShowMessage() {
     recipient_=TextBox(); Aid(recipient_,L"chat.recipient"); recipient_.Header(box_value(Tr(L"RecipientUuid")));
     setup.Children().Append(conversation_); setup.Children().Append(recipient_);
     auto secretRow=StackPanel();secretRow.Orientation(Orientation::Horizontal);secretRow.Spacing(8);
-    secretMode_=ToggleSwitch();Aid(secretMode_,L"chat.secret");secretMode_.Header(box_value(Tr(L"SecretChat")));secretRow.Children().Append(secretMode_);
+    secretMode_=ToggleSwitch();Aid(secretMode_,L"chat.secret");secretMode_.Header(box_value(Tr(L"SecretChat")));secretMode_.Toggled([this](auto&&,auto&&){if(!secretMode_.IsOn()&&secretConversations_.contains(std::wstring(conversation_.Text())))secretMode_.IsOn(true);});secretRow.Children().Append(secretMode_);
     secretGroup_=ToggleSwitch();Aid(secretGroup_,L"chat.secret.group");secretGroup_.Header(box_value(Tr(L"SecretGroup")));secretRow.Children().Append(secretGroup_);
     auto enable=Button();Aid(enable,L"chat.secret.enable");enable.Content(box_value(Tr(L"SecretEnable")));enable.Click([this](auto&&,auto&&){EnableSecret();});secretRow.Children().Append(enable);setup.Children().Append(secretRow);
     secretMembers_=TextBox();Aid(secretMembers_,L"chat.secret.members");secretMembers_.PlaceholderText(Tr(L"SecretMembers"));setup.Children().Append(secretMembers_);
