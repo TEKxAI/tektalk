@@ -154,6 +154,8 @@ jobs:
     env: {DATABASE_URL: 'postgres://chat@127.0.0.1:5432/chat'}
     steps:
       - uses: actions/checkout@v4
+      - uses: ilammy/setup-nasm@v1
+        with: {version: "2.16.03"}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: {cache-on-failure: true}
