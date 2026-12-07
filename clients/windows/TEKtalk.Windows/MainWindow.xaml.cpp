@@ -4,6 +4,8 @@
 #include "Domain/ClientLogic.h"
 #include "DesignMetrics.h"
 #include <algorithm>
+#include <sstream>
+#include <cwctype>
 #if __has_include("MainWindow.g.cpp")
 #include "MainWindow.g.cpp"
 #endif
@@ -28,7 +30,7 @@ IAsyncAction MainWindow::StartQrLogin(){
 }
 
 void MainWindow::ShowHost() {
-    root_.Children().Clear(); tabs_.clear(); recent_.clear(); messageContent_=nullptr;
+    secretService_.reset();secretConversations_.clear();root_.Children().Clear(); tabs_.clear(); recent_.clear(); messageContent_=nullptr;
     auto shell=Grid();
     ColumnDefinition left; left.Width(GridLengthHelper::FromPixels(tektalk::design::SidebarWidth));
     shell.ColumnDefinitions().Append(left); shell.ColumnDefinitions().Append(ColumnDefinition());
@@ -58,7 +60,7 @@ void MainWindow::ShowHost() {
     }
     Grid::SetRow(tabRow,1); sidebar.Children().Append(tabRow); shell.Children().Append(sidebar);
     content_=Grid(); content_.Background(Brush(L"TekBackgroundBrush")); Grid::SetColumn(content_,1); shell.Children().Append(content_);
-    root_.Children().Append(shell); ShowMessage();
+    root_.Children().Append(shell); ShowMessage(); RegisterSecret();
 }
 Media::Brush MainWindow::Brush(wchar_t const* key) { return Application::Current().Resources().Lookup(box_value(key)).as<Media::Brush>(); }
 void MainWindow::Primary(Button const& button) {
@@ -124,6 +126,11 @@ void MainWindow::ShowMessage() {
     conversation_=TextBox(); Aid(conversation_,L"chat.conversation"); conversation_.Header(box_value(Tr(L"ConversationUuid")));
     recipient_=TextBox(); Aid(recipient_,L"chat.recipient"); recipient_.Header(box_value(Tr(L"RecipientUuid")));
     setup.Children().Append(conversation_); setup.Children().Append(recipient_);
+    auto secretRow=StackPanel();secretRow.Orientation(Orientation::Horizontal);secretRow.Spacing(8);
+    secretMode_=ToggleSwitch();Aid(secretMode_,L"chat.secret");secretMode_.Header(box_value(Tr(L"SecretChat")));secretRow.Children().Append(secretMode_);
+    secretGroup_=ToggleSwitch();Aid(secretGroup_,L"chat.secret.group");secretGroup_.Header(box_value(Tr(L"SecretGroup")));secretRow.Children().Append(secretGroup_);
+    auto enable=Button();Aid(enable,L"chat.secret.enable");enable.Content(box_value(Tr(L"SecretEnable")));enable.Click([this](auto&&,auto&&){EnableSecret();});secretRow.Children().Append(enable);setup.Children().Append(secretRow);
+    secretMembers_=TextBox();Aid(secretMembers_,L"chat.secret.members");secretMembers_.PlaceholderText(Tr(L"SecretMembers"));setup.Children().Append(secretMembers_);
     auto sync=Button(); Aid(sync,L"chat.sync"); sync.Content(box_value(Tr(L"SyncHistory"))); sync.Click([this](auto&&,auto&&){LoadMessages();}); setup.Children().Append(sync); messageContent_.Children().Append(setup);
     status_=Text(Tr(L"MessageStartHint"),12); status_.Foreground(Brush(L"TekMutedBrush")); status_.Margin({24,0,24,8}); Grid::SetRow(status_,2); messageContent_.Children().Append(status_);
     messages_=ListView(); messages_.Margin({16,0,16,0}); messages_.SelectionMode(ListViewSelectionMode::None); Aid(messages_,L"chat.messages");
@@ -145,25 +152,38 @@ void MainWindow::AppendMessage(hstring const& body,bool mine) {
     auto label=Text(body); label.TextWrapping(TextWrapping::Wrap); label.Foreground(Brush(mine?L"TekOnPrimaryBrush":L"TekTextBrush")); bubble.Child(label);
     messages_.Items().Append(bubble); messages_.ScrollIntoView(bubble);
 }
+bool MainWindow::IsSecret() const {return secretMode_.IsOn()||secretConversations_.contains(std::wstring(conversation_.Text()));}
+IAsyncAction MainWindow::RegisterSecret(){try{auto service=std::make_shared<tektalk::SecretChat>(*tokens_);secretService_=service;co_await service->Register();}catch(hresult_error const&e){status_.Text(e.message());}catch(std::exception const&){status_.Text(L"Secret Chat storage unavailable");}}
+IAsyncAction MainWindow::EnableSecret(){
+    if(secretBusy_||!secretService_||!tektalk::LooksLikeUuid(conversation_.Text().c_str())||!tektalk::LooksLikeUuid(recipient_.Text().c_str()))co_return;
+    secretBusy_=true;auto service=secretService_;auto id=conversation_.Text();
+    try{Windows::Data::Json::JsonArray members;members.Append(Windows::Data::Json::JsonValue::CreateStringValue(recipient_.Text()));std::wistringstream input(std::wstring(secretMembers_.Text()));std::wstring value;
+        while(std::getline(input,value,L',')){value.erase(std::remove_if(value.begin(),value.end(),iswspace),value.end());if(value.empty())continue;if(!tektalk::LooksLikeUuid(value.c_str()))throw hresult_error(E_INVALIDARG,L"Invalid member UUID");members.Append(Windows::Data::Json::JsonValue::CreateStringValue(value));}
+        co_await service->Enable(id,secretGroup_.IsOn()?L"group":L"one_to_one",members);if(tokens_&&service==secretService_&&id==conversation_.Text()){secretConversations_.insert(std::wstring(id));secretMode_.IsOn(true);messages_.Items().Clear();status_.Text(Tr(L"SecretReady"));}
+    }catch(hresult_error const&e){status_.Text(e.message());}secretBusy_=false;
+}
 IAsyncAction MainWindow::LoadMessages() {
     if(!tokens_||!tektalk::LooksLikeUuid(conversation_.Text().c_str())){status_.Text(Tr(L"InvalidConversation"));co_return;}
-    auto id=conversation_.Text();
+    if(secretBusy_)co_return;secretBusy_=true;auto service=secretService_;auto id=conversation_.Text();
     try {
-        auto list=co_await api_.History(tokens_->access_token,id); if(conversation_.Text()!=id)co_return;
+        Windows::Data::Json::JsonArray list;
+        if(IsSecret()){if(!service)throw hresult_error(E_FAIL,L"Secret Chat Core unavailable");list=co_await service->History(id);}else{list=co_await api_.History(tokens_->access_token,id);} if(conversation_.Text()!=id){secretBusy_=false;co_return;}
         messages_.Items().Clear(); hstring preview;
         for(auto const& item:list){auto m=tektalk::ApiClient::ParseMessage(item.GetObject());AppendMessage(m.body,m.sender_id==tokens_->user_id);preview=m.body;}
         status_.Text(Tr(L"SyncedPrefix")+to_hstring(list.Size())+Tr(L"MessagesSuffix")); RememberConversation(preview);
-    }catch(hresult_error const& e){status_.Text(e.message());}
+    }catch(hresult_error const& e){status_.Text(e.message());}secretBusy_=false;
 }
 IAsyncAction MainWindow::SendMessage() {
     if(!tokens_||!tektalk::LooksLikeUuid(conversation_.Text().c_str())||!tektalk::LooksLikeUuid(recipient_.Text().c_str())||draft_.Text().empty()){status_.Text(Tr(L"InvalidMessage"));co_return;}
-    auto id=conversation_.Text();
+    if(secretBusy_)co_return;secretBusy_=true;auto service=secretService_;auto id=conversation_.Text();
     try {
-        auto m=tektalk::ApiClient::ParseMessage(co_await api_.Send(tokens_->access_token,id,recipient_.Text(),draft_.Text()));
-        if(conversation_.Text()!=id)co_return;
+        Windows::Data::Json::JsonObject row;
+        if(IsSecret()){if(!service)throw hresult_error(E_FAIL,L"Secret Chat Core unavailable");row=co_await service->Send(id,draft_.Text());}else{row=co_await api_.Send(tokens_->access_token,id,recipient_.Text(),draft_.Text());}
+        auto m=tektalk::ApiClient::ParseMessage(row);
+        if(conversation_.Text()!=id){secretBusy_=false;co_return;}
         AppendMessage(m.body,true); draft_.Text(L""); status_.Text(Tr(L"SentSnowflake")+to_hstring(m.id)); RememberConversation(m.body);
-    }catch(hresult_error const& e){status_.Text(e.message());}
+    }catch(hresult_error const& e){status_.Text(e.message());}secretBusy_=false;
 }
 void MainWindow::ShowAI(){SelectTab(1);ShowSidebar(1);content_.Children().Clear();auto panel=StackPanel();panel.Padding({42});panel.Spacing(12);panel.Children().Append(Text(L"TEK AI",32,true));panel.Children().Append(Text(Tr(L"AiDescription"),16));content_.Children().Append(panel);}
-void MainWindow::ShowMe(){SelectTab(2);ShowSidebar(2);content_.Children().Clear();auto panel=StackPanel();panel.Padding({42});panel.Spacing(12);panel.Children().Append(Text(Tr(L"Me"),32,true));if(tokens_){panel.Children().Append(Text(Tr(L"User")+L": "+tokens_->user_id));panel.Children().Append(Text(Tr(L"Device")+L": "+tokens_->device_id));}panel.Children().Append(Text(core_.Available()?Tr(L"RustCoreConnectedLabel"):Tr(L"RustCoreFallbackLabel")));auto logout=Button();Aid(logout,L"auth.logout");logout.Content(box_value(Tr(L"SignOut")));logout.Click([this](auto&&,auto&&){tokens_.reset();challenge_=L"";register_mode_=false;ShowAuth();});panel.Children().Append(logout);content_.Children().Append(panel);}
+void MainWindow::ShowMe(){SelectTab(2);ShowSidebar(2);content_.Children().Clear();auto panel=StackPanel();panel.Padding({42});panel.Spacing(12);panel.Children().Append(Text(Tr(L"Me"),32,true));if(tokens_){panel.Children().Append(Text(Tr(L"User")+L": "+tokens_->user_id));panel.Children().Append(Text(Tr(L"Device")+L": "+tokens_->device_id));}panel.Children().Append(Text(core_.Available()?Tr(L"RustCoreConnectedLabel"):Tr(L"RustCoreFallbackLabel")));auto logout=Button();Aid(logout,L"auth.logout");logout.Content(box_value(Tr(L"SignOut")));logout.Click([this](auto&&,auto&&){secretService_.reset();secretConversations_.clear();tokens_.reset();challenge_=L"";register_mode_=false;ShowAuth();});panel.Children().Append(logout);content_.Children().Append(panel);}
 }

@@ -69,6 +69,12 @@
             <label><span data-i18n="conversationId">ID cuộc trò chuyện</span><input id="conversationId" autocomplete="off" required></label>
             <label><span data-i18n="recipientId">ID người nhận</span><input id="recipientId" autocomplete="off" required></label>
           </form></div>
+          <div class="secret-controls" id="secretControls">
+            <label><input type="checkbox" id="secretMode"><span data-i18n="secretChat">Secret Chat</span></label>
+            <label><input type="checkbox" id="secretGroup"><span data-i18n="secretGroup">Group</span></label>
+            <input id="secretMembers" data-i18n-placeholder="secretMembers" aria-label="Additional member UUIDs">
+            <button type="button" class="secondary" id="enableSecret" data-i18n="secretEnable">Enable Secret Chat</button>
+          </div>
           <div id="messageList" class="message-list" aria-live="polite"></div>
           <form id="messageForm" class="composer">
             <textarea id="messageInput" rows="1" maxlength="16384" data-i18n-placeholder="typeMessage" data-i18n-aria="typeMessage" aria-label="Nhập tin nhắn" placeholder="Nhập tin nhắn"></textarea>

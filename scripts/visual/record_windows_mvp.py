@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-import ctypes,json,subprocess,time
+import ctypes,json,subprocess,time,uuid
+from urllib.request import Request,urlopen
 from pathlib import Path
 from pywinauto import Application
 from pywinauto.keyboard import send_keys
@@ -39,9 +40,19 @@ try:
     assert outgoing.rectangle().left>incoming.rectangle().left, 'Outgoing messages must align right, incoming left'
     fill('chat.draft','Draft preserved across tabs');tap('tab.AI');tap('tab.Me');tap('tab.Message')
     assert control('chat.draft').get_value()=='Draft preserved across tabs'
-    visible(f['incoming']);control('history.'+f['conversation']);time.sleep(3);complete=True
+    visible(f['incoming']);control('history.'+f['conversation']);time.sleep(3)
+    tap('chat.secret')
+    for kind in ('one_to_one','group'):
+        conversation=str(uuid.uuid4());fill('chat.conversation',conversation)
+        if kind=='group':tap('chat.secret.group');fill('chat.secret.members',f['peer_id'])
+        tap('chat.secret.enable');visible('Secret Chat enabled • hybrid post-quantum suite',in_chat=False)
+        outgoing='Encrypted '+kind+' from Windows';incoming='Verified encrypted '+kind+' reply'
+        fill('chat.draft',outgoing);tap('chat.send');visible(outgoing)
+        with urlopen(Request('http://127.0.0.1:8766/reply',data=json.dumps(dict(conversation_id=conversation,outgoing=outgoing,incoming=incoming)).encode(),headers={'content-type':'application/json'}),timeout=30) as response:assert json.load(response)['verified']
+        tap('chat.sync');visible(incoming);tap('chat.sync');visible(outgoing);visible(incoming);time.sleep(2)
+    complete=True
 finally:
     if record.poll() is None:
         record.communicate(b'q\n',timeout=30)
-    if complete:Path('recordings/windows-flow.json').write_text(json.dumps({'platform':'windows','registration':True,'logout':True,'login':True,'verification':True,'sent_and_received_in_ui':True}))
+    if complete:Path('recordings/windows-flow.json').write_text(json.dumps({'platform':'windows','registration':True,'logout':True,'login':True,'verification':True,'sent_and_received_in_ui':True,'secret_one_to_one':True,'secret_group':True,'secret_history_reload':True}))
     else:window.print_control_identifiers(filename='recordings/windows-ui.txt')

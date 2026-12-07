@@ -79,3 +79,11 @@ The current baseline uses `curve25519-dalek` 5.1.0 through `ed25519-dalek` 3 and
 Client storage uses `rusqlite` 0.43 / `libsqlite3-sys` 0.40 with bundled SQLCipher 4.20.0 based on SQLite 3.54.1, addressing RUSTSEC-2026-0459 while preserving encrypted storage. SQLx moves to 0.9 to resolve the shared SQLite native-link dependency; PostgreSQL remains the server database. Existing tests must continue to reject a wrong SQLCipher key, tampered ciphertext and replayed messages.
 
 Server JWT validation uses `jsonwebtoken` 10.3 with the AWS-LC provider to address CVE-2026-25537. Numeric expiration claims remain mandatory; a signed token with a string expiration is rejected. The dependency graph no longer includes the RSA crate, so the previous RUSTSEC-2023-0071 audit exception is removed.
+
+## Desktop Secret Chat UI and automation
+
+Web, macOS and Windows provide explicit Secret Chat opt-in for 1-1 and group conversations. Their send/history paths call the shared Rust Core; there is no server-side plaintext proxy or cryptographic JavaScript replacement. Incoming history passes authenticated Core decrypt and uses a ciphertext-bound local cache so a repeated history fetch does not bypass replay checking. Secret-mode failures never retry the plaintext send endpoint.
+
+The browser compiles Core to WebAssembly with `scripts/build-core-web.sh`. Browser WebCrypto supplies OS-backed randomness and an unextractable AES-GCM snapshot-storage key. IndexedDB stores encrypted Core snapshots and cached plaintext; Web Locks serialize device-state access across tabs and restore the latest snapshot before each operation. macOS stores the same Core snapshot in Keychain. Windows uses user-bound DPAPI and flushes an atomic snapshot replacement before sending ciphertext.
+
+The visual workflow must prove opt-in, encrypted outgoing delivery to an independent native Rust peer, encrypted reply, and repeated history loading for both 1-1 and group on every platform. Web additionally reloads the page to restore its encrypted snapshot. The combined video is packaged only when all five platform jobs succeed. These functional tests do not replace the independent protocol review described above.

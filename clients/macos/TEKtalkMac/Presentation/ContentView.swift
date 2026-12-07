@@ -132,6 +132,11 @@ private final class DesktopChatState: ObservableObject {
     @Published var status = L("message.start_hint")
     @Published var messages: [ChatMessage] = []
     @Published var recent: [RecentConversation] = []
+    @Published var secretMode = false
+    @Published var secretGroup = false
+    @Published var secretMembers = ""
+    @Published var busy = false
+    var secretConversations: Set<String> = []
     func remember() {
         guard UUID(uuidString: conversation) != nil else { return }
         let entry = RecentConversation(id: conversation, recipient: recipient, messages: messages, draft: draft)
@@ -141,7 +146,7 @@ private final class DesktopChatState: ObservableObject {
     func open(_ entry: RecentConversation) {
         guard entry.id != conversation else { return }
         remember()
-        conversation = entry.id; recipient = entry.recipient; messages = entry.messages; draft = entry.draft
+        conversation = entry.id; secretMode = secretConversations.contains(entry.id); recipient = entry.recipient; messages = entry.messages; draft = entry.draft
         status = L("message.direct_conversation")
     }
 }
@@ -162,6 +167,14 @@ private struct ChatView: View {
                 TextField(L("message.conversation_uuid"), text: $chat.conversation).accessibilityIdentifier("chat.conversation")
                 TextField(L("message.recipient_uuid"), text: $chat.recipient).accessibilityIdentifier("chat.recipient")
             }.textFieldStyle(.roundedBorder).padding().background(TekDesign.surface)
+            HStack {
+                Toggle(L("secret.chat"), isOn: $chat.secretMode).accessibilityIdentifier("chat.secret")
+                if chat.secretMode {
+                    Toggle(L("secret.group"), isOn: $chat.secretGroup).accessibilityIdentifier("chat.secret.group")
+                    if chat.secretGroup { TextField(L("secret.members"), text: $chat.secretMembers).accessibilityIdentifier("chat.secret.members") }
+                    Button(L("secret.enable")) { Task { await enableSecret() } }.accessibilityIdentifier("chat.secret.enable").buttonStyle(.bordered)
+                }
+            }.padding(.horizontal).disabled(chat.busy)
             ScrollView {
                 LazyVStack(spacing: 10) {
                     ForEach(chat.messages) { message in
@@ -180,14 +193,29 @@ private struct ChatView: View {
                 TextField(L("message.compose"), text: $chat.draft).textFieldStyle(.roundedBorder).accessibilityIdentifier("chat.draft")
                 Button(L("message.send")) { Task { await send() } }.accessibilityIdentifier("chat.send")
                     .buttonStyle(TekPrimaryButtonStyle()).keyboardShortcut(.return, modifiers: .command)
-                    .disabled(chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(chat.busy || chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.padding().background(TekDesign.surface)
         }.onDisappear { chat.remember() }
+        .task { do { try await session.secretChat().registerDevice() } catch { chat.status = error.localizedDescription } }
+    }
+    @MainActor private func enableSecret() async {
+        guard !chat.busy, let id = UUID(uuidString: chat.conversation), let recipient = UUID(uuidString: chat.recipient) else { return }
+        chat.busy = true; defer { chat.busy = false }
+        do {
+            let members = try chat.secretMembers.split(separator: ",").map { value -> UUID in
+                guard let id = UUID(uuidString: value.trimmingCharacters(in: .whitespaces)) else { throw URLError(.badURL) }; return id
+            }
+            try await session.secretChat().enable(conversation: id, kind: chat.secretGroup ? "group" : "one_to_one", members: Array(Set([recipient] + members)))
+            chat.secretConversations.insert(chat.conversation); chat.messages = []; chat.status = L("secret.ready")
+        } catch { chat.status = error.localizedDescription }
     }
     @MainActor private func load() async {
         guard let id = UUID(uuidString: chat.conversation) else { chat.status = L("message.invalid_conversation"); return }
+        guard !chat.busy else { return }; chat.busy = true; defer { chat.busy = false }
         do {
-            let rows = try await session.api.history(token: tokens.access_token, conversation: id)
+            let rows: [ChatMessage]
+            if chat.secretMode || chat.secretConversations.contains(chat.conversation) { rows = try await session.secretChat().history(conversation: id) }
+            else { rows = try await session.api.history(token: tokens.access_token, conversation: id) }
             guard UUID(uuidString: chat.conversation) == id else { return }
             chat.messages = rows; chat.status = String(format: L("message.synced_count"), Int64(rows.count)); chat.remember()
         } catch { chat.status = error.localizedDescription }
@@ -195,14 +223,17 @@ private struct ChatView: View {
     @MainActor private func send() async {
         if let error = Validation.chat(conversation: chat.conversation, recipient: chat.recipient, text: chat.draft) { chat.status = error; return }
         guard let cid = UUID(uuidString: chat.conversation), let rid = UUID(uuidString: chat.recipient) else { return }
+        guard !chat.busy else { return }; chat.busy = true; defer { chat.busy = false }
         let text = chat.draft; chat.draft = ""
         do {
-            let response = try await session.api.send(token: tokens.access_token, conversation: cid, recipient: rid, text: text)
+            let message: ChatMessage
+            if chat.secretMode || chat.secretConversations.contains(chat.conversation) { message = try await session.secretChat().send(conversation: cid, text: text) }
+            else { message = try await session.api.send(token: tokens.access_token, conversation: cid, recipient: rid, text: text).message }
             guard UUID(uuidString: chat.conversation) == cid else { return }
             var unique = Dictionary(chat.messages.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-            unique[response.message.id] = response.message
+            unique[message.id] = message
             chat.messages = unique.values.sorted { $0.id < $1.id }
-            chat.status = String(format: L("message.sent_id"), response.message.id); chat.remember()
+            chat.status = String(format: L("message.sent_id"), message.id); chat.remember()
         } catch { chat.draft = text; chat.status = error.localizedDescription }
     }
 }

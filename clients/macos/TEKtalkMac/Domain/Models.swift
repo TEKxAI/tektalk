@@ -35,3 +35,20 @@ enum Validation {
         return text.count > 16_384 ? "Tin nhắn vượt quá 16384 ký tự" : nil
     }
 }
+
+struct SecretConversationRequest:Codable{let conversation_id:UUID}
+struct EnableSecretRequest:Codable{let conversation_id:UUID;let kind:String;let member_ids:[UUID]}
+struct SecretPolicy:Codable{let conversation_id:UUID;let kind,suite:String;let epoch:Int64}
+struct CoreBundle:Codable{let user_id,device_id:String;let x25519_public,ml_kem_768_public:[UInt8];let suites:[String]}
+struct RegisterSecretBundle:Codable{let suite:String;let x25519_public,ml_kem_768_public:[UInt8]}
+struct ServerBundle:Codable{let user_id,device_id:UUID;let suite:String;let x25519_public,ml_kem_768_public:[UInt8]}
+struct SessionEnvelope:Codable{let suite,recipient_device_id:String;let ephemeral_x25519_public,ml_kem_ciphertext,transcript_hash:[UInt8]}
+struct WrappedSenderKey:Codable{let recipient_device_id:String;let envelope:SessionEnvelope;let nonce,ciphertext:[UInt8];let epoch,generation:UInt64}
+struct PublishKeyPacket:Codable{let recipient_device_id:UUID;let packet:WrappedSenderKey}
+struct PublishKeysRequest:Codable{let conversation_id:UUID;let epoch:Int64;let packets:[PublishKeyPacket]}
+struct KeyPacket:Codable{let conversation_id:UUID;let epoch:Int64;let sender_device_id,recipient_device_id:UUID;let packet:WrappedSenderKey;let created_at:String}
+struct CoreEncryptedMessage:Codable{let conversation_id:String;let epoch:UInt64;let sender_device_id:String;let counter:UInt64;let nonce,ciphertext:[UInt8];let generation:UInt64}
+struct SendSecretRequest:Codable{let conversation_id,client_message_id:UUID;let epoch,counter:Int64;let nonce,ciphertext:[UInt8];let generation:Int64}
+struct SecretMessage:Codable,Equatable{let id:Int64;let conversation_id:UUID;let epoch:Int64;let sender_id,sender_device_id,client_message_id:UUID;let counter:Int64;let nonce,ciphertext:[UInt8];let created_at:String;let generation:Int64}
+struct SendSecretResponse:Codable{let message:SecretMessage;let deduplicated:Bool}
+struct StatusResponse:Codable{let status:String;let epoch:Int64}

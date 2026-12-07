@@ -20,6 +20,7 @@ public:
 private:
     winrt::Windows::Web::Http::HttpClient http_;
     winrt::hstring base_;
+public:
     winrt::Windows::Foundation::IAsyncOperation<winrt::Windows::Data::Json::JsonValue> Post(winrt::hstring const&, winrt::Windows::Data::Json::JsonObject const&, winrt::hstring const& token = L"");
 };
 }

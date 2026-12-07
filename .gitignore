@@ -15,3 +15,6 @@ clients/macos/TEKtalkMacFlowTests/fixture.json
 clients/ios/build-mvp/
 clients/macos/build-mvp/
 __pycache__/
+
+# Generated locally and in CI from the shared Rust Core
+clients/web/core/

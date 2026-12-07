@@ -880,8 +880,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff2abc00be7fca6ebc474524697ae276ad847ad0a6b3faa4bcb027e9a4614ad0"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "wasi",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -891,9 +893,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5f75376cdd048a779756122d303fbc591883b726d51683b0d6f681990d188f3f"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "r-efi",
  "rand_core 0.10.1",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -2747,6 +2751,8 @@ dependencies = [
  "aes",
  "aes-gcm-siv",
  "ed25519-dalek",
+ "getrandom 0.2.17",
+ "getrandom 0.4.4",
  "hex",
  "hkdf 0.12.4",
  "jni",
@@ -2759,6 +2765,7 @@ dependencies = [
  "sha2 0.10.9",
  "subtle",
  "thiserror 2.0.21",
+ "wasm-bindgen",
  "x25519-dalek",
  "zeroize",
 ]

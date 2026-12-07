@@ -2,12 +2,22 @@
 #include "MainWindow.g.h"
 #include "Data/ApiClient.h"
 #include "Infrastructure/RustCore.h"
+#include "Infrastructure/SecretChat.h"
+#include <set>
 namespace winrt::TEKtalk::implementation {
 struct MainWindow : MainWindowT<MainWindow> {
     MainWindow();
 private:
     tektalk::ApiClient api_; tektalk::RustCore core_; std::optional<tektalk::Tokens> tokens_; bool register_mode_{}; winrt::hstring challenge_;
     Microsoft::UI::Xaml::Controls::Grid root_{nullptr},content_{nullptr}; Microsoft::UI::Xaml::Controls::TextBox phone_{nullptr},name_{nullptr},question_{nullptr},answer_{nullptr},conversation_{nullptr},recipient_{nullptr},draft_{nullptr}; Microsoft::UI::Xaml::Controls::PasswordBox password_{nullptr}; Microsoft::UI::Xaml::Controls::TextBlock status_{nullptr}; Microsoft::UI::Xaml::Controls::ListView messages_{nullptr}; std::vector<Microsoft::UI::Xaml::Controls::Button> tabs_;
+    std::shared_ptr<tektalk::SecretChat> secretService_;
+    bool secretBusy_{};
+    std::set<std::wstring> secretConversations_;
+    Microsoft::UI::Xaml::Controls::ToggleSwitch secretMode_{nullptr},secretGroup_{nullptr};
+    Microsoft::UI::Xaml::Controls::TextBox secretMembers_{nullptr};
+    winrt::Windows::Foundation::IAsyncAction RegisterSecret();
+    winrt::Windows::Foundation::IAsyncAction EnableSecret();
+    bool IsSecret() const;
     void ShowAuth();void ShowHost();void ShowMessage();void ShowAI();void ShowMe();
     void SelectTab(uint32_t index);
     struct RecentChat { winrt::hstring id,recipient,preview; };

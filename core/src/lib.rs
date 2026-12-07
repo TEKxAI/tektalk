@@ -10,7 +10,10 @@ pub mod adaptive_transport;
 pub mod mtproto;
 pub mod plugin;
 pub mod secret_chat;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod storage;
+#[cfg(target_arch = "wasm32")]
+mod browser;
 pub mod transport;
 
 #[cfg(target_os = "android")]
@@ -94,6 +97,7 @@ pub struct TektalkSnowflake {
 }
 
 /// Opaque encrypted account database crossing native ABIs.
+#[cfg(not(target_arch = "wasm32"))]
 #[repr(C)]
 pub struct TektalkAccountStore {
     store: storage::AccountStore,
@@ -331,6 +335,7 @@ pub unsafe extern "C" fn tektalk_string_destroy(value: *mut std::ffi::c_char) {
 /// # Safety
 /// `root_utf8` must be a null-terminated UTF-8 string and `key` must point to
 /// exactly 32 readable bytes.
+#[cfg(not(target_arch = "wasm32"))]
 #[no_mangle]
 pub unsafe extern "C" fn tektalk_database_open(
     root_utf8: *const std::ffi::c_char,
@@ -355,6 +360,7 @@ pub unsafe extern "C" fn tektalk_database_open(
 /// # Safety
 /// A non-null pointer must be a uniquely owned handle returned by
 /// [`tektalk_database_open`].
+#[cfg(not(target_arch = "wasm32"))]
 #[no_mangle]
 pub unsafe extern "C" fn tektalk_database_close(database: *mut TektalkAccountStore) {
     if !database.is_null() {
@@ -367,6 +373,7 @@ pub unsafe extern "C" fn tektalk_database_close(database: *mut TektalkAccountSto
 ///
 /// # Safety
 /// `database` must be a live handle returned by [`tektalk_database_open`].
+#[cfg(not(target_arch = "wasm32"))]
 #[no_mangle]
 pub unsafe extern "C" fn tektalk_database_open_conversation(
     database: *mut TektalkAccountStore,
@@ -383,6 +390,7 @@ pub unsafe extern "C" fn tektalk_database_open_conversation(
 ///
 /// # Safety
 /// `database` must be a live handle returned by [`tektalk_database_open`].
+#[cfg(not(target_arch = "wasm32"))]
 #[no_mangle]
 pub unsafe extern "C" fn tektalk_database_open_handle_count(
     database: *const TektalkAccountStore,

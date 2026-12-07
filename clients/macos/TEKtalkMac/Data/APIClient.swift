@@ -4,7 +4,7 @@ actor APIClient {
     private let baseURL: URL
     init(baseURL: URL = URL(string: ProcessInfo.processInfo.environment["TEKTALK_API_BASE_URL"] ?? "http://localhost:8080")!) { self.baseURL = baseURL }
 
-    private func post<I: Encodable, O: Decodable>(_ path: String, body: I, token: String? = nil) async throws -> O {
+    func post<I: Encodable, O: Decodable>(_ path: String, body: I, token: String? = nil) async throws -> O {
         var request = URLRequest(url: baseURL.appendingPathComponent(path))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
