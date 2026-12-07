@@ -14,6 +14,12 @@ def normalize(platform,source,dest):
 def main():
     p=argparse.ArgumentParser();p.add_argument('directory',type=Path);a=p.parse_args();out=a.directory/'published';out.mkdir(exist_ok=True)
     for platform in ORDER:
+        for kind in ('one_to_one','group'):
+            proof=a.directory/(platform+'-secret-'+kind+'.json')
+            if not proof.exists():raise RuntimeError(f'{platform}: missing independent Secret {kind} proof')
+            data=json.loads(proof.read_text())
+            if data.get('platform')!=platform or data.get('kind')!=kind or data.get('rust_core_decrypted_ui_message') is not True or data.get('encrypted_reply_persisted') is not True:
+                raise RuntimeError(f'{platform}: incomplete Secret {kind} proof')
         source=a.directory/(platform+'.mp4')
         if not source.exists():source=a.directory/(platform+'.webm')
         if not source.exists():raise RuntimeError('Missing actual recording for '+platform)

@@ -49,7 +49,7 @@ try{
     await page.locator('#sendButton').click();const response=await sent;assert.ok(response.ok(),await response.text());
     const body=response.request().postDataJSON();assert.equal(body.text,undefined);assert.ok(Array.isArray(body.ciphertext));
     await page.locator('.message').getByText(outgoing,{exact:true}).waitFor();await pause();
-    const reply=await api.post('http://127.0.0.1:8766/reply',{data:{conversation_id:id,outgoing,incoming}});assert.ok(reply.ok(),await reply.text());
+    const reply=await api.post('http://127.0.0.1:8766/reply',{data:{conversation_id:id,outgoing,incoming}});assert.ok(reply.ok(),await reply.text());assert.equal((await reply.json()).kind,kind);
     await page.locator('#syncHistory').click();await page.locator('.message').getByText(incoming,{exact:true}).waitFor();await pause();
     await page.reload();await page.locator('#syncHistory').click();await page.locator('.message').getByText(outgoing,{exact:true}).waitFor();await page.locator('.message').getByText(incoming,{exact:true}).waitFor();await pause();
     await page.locator('#secretSettings').click();await page.locator('#secretMode').check();

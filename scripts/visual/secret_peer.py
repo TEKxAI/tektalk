@@ -164,7 +164,7 @@ def serve(fixture):
                 report = dict(platform=f['platform'], kind=policy['kind'], rust_core_decrypted_ui_message=True, encrypted_reply_persisted=True)
                 proof = Path('recordings', f['platform'] + '-secret-' + policy['kind'] + '.json')
                 proof.write_text(json.dumps(report, indent=2))
-                self.send_response(200); self.end_headers(); self.wfile.write(b'{"verified":true}')
+                self.send_response(200); self.end_headers(); self.wfile.write(json.dumps(dict(verified=True,kind=policy['kind'])).encode())
             except Exception as error:
                 self.send_response(500); self.end_headers(); self.wfile.write(str(error).encode())
     HTTPServer(('127.0.0.1', 8766), Handler).serve_forever()

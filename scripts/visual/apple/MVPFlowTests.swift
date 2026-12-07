@@ -128,7 +128,8 @@ final class MVPFlowTests: XCTestCase {
             let incoming="Verified encrypted "+kind+" reply"
             fill("chat.draft",outgoing);tap("chat.send")
             XCTAssertTrue(app.staticTexts[outgoing].firstMatch.waitForExistence(timeout:30), "Encrypted send failed: \(app.debugDescription)")
-            _=try post("/reply",["conversation_id":conversation,"outgoing":outgoing,"incoming":incoming])
+            let reply=try XCTUnwrap(post("/reply",["conversation_id":conversation,"outgoing":outgoing,"incoming":incoming]) as? [String:Any])
+            XCTAssertEqual(reply["kind"] as? String,kind,"The UI enabled the wrong Secret conversation kind")
             tap("chat.sync")
             XCTAssertTrue(app.staticTexts[incoming].firstMatch.waitForExistence(timeout:30))
             tap("chat.sync")

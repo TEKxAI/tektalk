@@ -1,17 +1,33 @@
 #!/usr/bin/env python3
-import ctypes,json,subprocess,time,uuid
+import atexit,ctypes,json,subprocess,time,uuid,sys
 from urllib.request import Request,urlopen
 from pathlib import Path
 from pywinauto import Application
 from pywinauto.keyboard import send_keys
 from scenario import verify_reply
 f=json.loads(Path('build/visual-fixtures/windows.json').read_text())
+Path('recordings').mkdir(exist_ok=True)
+peer=subprocess.Popen([sys.executable,'scripts/visual/secret_peer.py','serve','--fixture','build/visual-fixtures/windows.json'],stdout=open('recordings/windows-secret-peer.log','wb'),stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+atexit.register(lambda: peer.terminate() if peer.poll() is None else None)
+for attempt in range(30):
+    if peer.poll() is not None:raise RuntimeError('Secret peer exited; inspect windows-secret-peer.log')
+    try:
+        with urlopen('http://127.0.0.1:8766/',timeout=1) as response:
+            if response.status==200:break
+    except Exception:time.sleep(1)
+else:raise RuntimeError('Secret peer did not start')
+
 exe=next(p for p in Path('clients/windows').rglob('TEKtalk.exe') if 'Release' in str(p))
 app=Application(backend='uia').start(str(exe.resolve()))
 window=app.window(title_re='.*TEKtalk.*');window.wait('visible',timeout=40);window.maximize();window.set_focus()
 def control(id):
     c=window.child_window(auto_id=id);c.wait('visible enabled',timeout=30);return c.wrapper_object()
 def tap(id):control(id).click_input();time.sleep(.9)
+def set_toggle(id,value):
+    c=control(id)
+    if bool(c.iface_toggle.CurrentToggleState)!=value:
+        c.set_focus();send_keys('{SPACE}');time.sleep(.7)
+    assert bool(c.iface_toggle.CurrentToggleState)==value, 'Toggle state did not change: '+id
 def fill(id,text):
     e=control(id);e.click_input();send_keys('^a{BACKSPACE}');send_keys(text.replace('+','{+}').replace('(','{(}').replace(')','{)}'),with_spaces=True,pause=.06);time.sleep(.5)
 def visible(text,in_chat=True):
@@ -41,14 +57,15 @@ try:
     fill('chat.draft','Draft preserved across tabs');tap('tab.AI');tap('tab.Me');tap('tab.Message')
     assert control('chat.draft').get_value()=='Draft preserved across tabs'
     visible(f['incoming']);control('history.'+f['conversation']);time.sleep(3)
-    tap('chat.secret')
+    set_toggle('chat.secret',True)
     for kind in ('one_to_one','group'):
         conversation=str(uuid.uuid4());fill('chat.conversation',conversation)
-        if kind=='group':tap('chat.secret.group');fill('chat.secret.members',f['peer_id'])
+        if kind=='group':set_toggle('chat.secret.group',True);fill('chat.secret.members',f['peer_id'])
         tap('chat.secret.enable');visible('Secret Chat enabled • hybrid post-quantum suite',in_chat=False)
         outgoing='Encrypted '+kind+' from Windows';incoming='Verified encrypted '+kind+' reply'
         fill('chat.draft',outgoing);tap('chat.send');visible(outgoing)
-        with urlopen(Request('http://127.0.0.1:8766/reply',data=json.dumps(dict(conversation_id=conversation,outgoing=outgoing,incoming=incoming)).encode(),headers={'content-type':'application/json'}),timeout=30) as response:assert json.load(response)['verified']
+        with urlopen(Request('http://127.0.0.1:8766/reply',data=json.dumps(dict(conversation_id=conversation,outgoing=outgoing,incoming=incoming)).encode(),headers={'content-type':'application/json'}),timeout=30) as response:
+            proof=json.load(response);assert proof['verified'] and proof['kind']==kind
         tap('chat.sync');visible(incoming);tap('chat.sync');visible(outgoing);visible(incoming);time.sleep(2)
     complete=True
 finally:
