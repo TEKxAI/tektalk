@@ -74,7 +74,7 @@ jobs:
         with:
           components: clippy, llvm-tools-preview
       - uses: taiki-e/install-action@cargo-llvm-cov
-      - run: cargo clippy --workspace --all-targets
+      - run: cargo clippy --workspace --all-targets --locked
       - name: Build mobile client-core artifacts
         run: cargo build --release -p tektalk-client-core
       - name: Test with Rust coverage gate

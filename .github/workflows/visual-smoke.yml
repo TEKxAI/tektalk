@@ -30,7 +30,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           QUALITY_RESULTS: ${{ toJSON(needs) }}
   web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     env: {DATABASE_URL: 'postgres://chat@127.0.0.1:5432/chat'}
     steps:
@@ -154,6 +154,8 @@ jobs:
     env: {DATABASE_URL: 'postgres://chat@127.0.0.1:5432/chat'}
     steps:
       - uses: actions/checkout@v4
+      - uses: ilammy/setup-nasm@v1
+        with: {version: "2.16.03"}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: {cache-on-failure: true}

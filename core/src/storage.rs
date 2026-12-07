@@ -456,7 +456,7 @@ mod tests {
         let root = temp_root("migration-record");
         let store = AccountStore::open(&root, &[10_u8; 32], 4).unwrap();
         let catalog = store.catalog.lock().unwrap();
-        let (version, name, checksum_size): (i32, String, usize) = catalog
+        let (version, name, checksum_size): (i32, String, i64) = catalog
             .query_row(
                 "SELECT version,name,length(checksum) FROM schema_migrations",
                 [],
