@@ -1,12 +1,12 @@
 FROM rust:1.98-bookworm AS build
 WORKDIR /src
 
-COPY Cargo.toml Cargo.toml
+COPY Cargo.toml Cargo.lock ./
 COPY core core
 COPY server server
 COPY services services
 COPY contracts contracts
-RUN cargo build --release -p tektalk-platform-services --bins
+RUN cargo build --locked --release -p tektalk-platform-services --bins
 
 FROM debian:bookworm-slim
 RUN apt-get update \

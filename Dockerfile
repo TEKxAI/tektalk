@@ -1,12 +1,12 @@
 FROM rust:1.98-bookworm AS build
 WORKDIR /src
-COPY Cargo.toml Cargo.toml
+COPY Cargo.toml Cargo.lock ./
 COPY core core
 COPY server server
 COPY services services
 COPY contracts contracts
 COPY infra infra
-RUN cargo build --release -p chat-server
+RUN cargo build --locked --release -p chat-server
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/target/release/chat-server /usr/local/bin/chat-server

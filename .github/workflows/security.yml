@@ -34,8 +34,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Generate dependency lockfile
-        run: cargo generate-lockfile
+      - name: Verify committed dependency lockfile
+        run: cargo metadata --locked --format-version 1 --no-deps > /dev/null
       - uses: taiki-e/install-action@v2
         with: {tool: "cargo-audit@0.22.2"}
       - name: Audit dependencies and fail on vulnerabilities on every trigger

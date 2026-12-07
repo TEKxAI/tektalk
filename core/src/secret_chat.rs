@@ -108,7 +108,7 @@ impl DeviceKeyPair {
     }
 
     pub fn generate(user_id: impl Into<String>, device_id: impl Into<String>) -> Self {
-        let x25519_secret = StaticSecret::random_from_rng(OsRng);
+        let x25519_secret = StaticSecret::random();
         let x25519_public = PublicKey::from(&x25519_secret).to_bytes();
         let (ml_kem_secret, ml_kem_public) = MlKem768::generate_keypair();
         Self {
@@ -160,7 +160,7 @@ pub fn create_session(
         recipient.ml_kem_768_public.as_slice(),
     ).map_err(|_| Error::InvalidKey)?;
     let (pq_ciphertext, pq_secret) = recipient_pq.encapsulate();
-    let ephemeral_secret = StaticSecret::random_from_rng(OsRng);
+    let ephemeral_secret = StaticSecret::random();
     let ephemeral_public = PublicKey::from(&ephemeral_secret).to_bytes();
     let recipient_x25519 = PublicKey::from(recipient.x25519_public);
     let classical_secret = ephemeral_secret.diffie_hellman(&recipient_x25519);

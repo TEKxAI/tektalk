@@ -10,7 +10,6 @@ use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine};
 use chrono::Utc;
 use futures_util::{SinkExt, StreamExt};
 use hkdf::Hkdf;
-use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use std::time::{Duration, Instant};
@@ -81,7 +80,7 @@ pub async fn bootstrap(
     Json(request): Json<BootstrapRequest>,
 ) -> AppResult<Json<BootstrapResponse>> {
     let claims = crate::token::verify(&state.config.jwt_secret, &request.access_token)?;
-    let secret = StaticSecret::random_from_rng(OsRng);
+    let secret = StaticSecret::random();
     let public = PublicKey::from(&secret);
     let ticket = Uuid::new_v4().to_string();
     state.tickets.insert(

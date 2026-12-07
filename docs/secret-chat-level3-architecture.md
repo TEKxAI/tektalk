@@ -69,3 +69,11 @@ Operational requirements are: TLS for every API, rate limits on link creation/po
 ## Compatibility
 
 Messages and wrapped packets now include `generation` (default `1` for migration). Receiver snapshots accept the prior tuple format and restore it as generation 1. Database migration `004_device_link.sql` adds generation-aware primary/unique keys and the one-time device-link table.
+
+## Dependency security baseline (December 2026)
+
+The workspace commits `Cargo.lock`; CI and container builds consume that same resolution. Security audit verifies the committed lockfile rather than regenerating it on each scan. Dependency updates must refresh the lockfile, pass workspace tests and all platform builds, and rerun the real Secret Chat visual scenarios.
+
+The current baseline uses `curve25519-dalek` 5.1.0 through `ed25519-dalek` 3 and `x25519-dalek` 3, addressing RUSTSEC-2026-0620. X25519 key generation uses the crate's OS-backed `getrandom` API. The wire key sizes and Secret Chat suite remain unchanged.
+
+Client storage uses `rusqlite` 0.43 / `libsqlite3-sys` 0.40 with bundled SQLCipher 4.20.0 based on SQLite 3.54.1, addressing RUSTSEC-2026-0459 while preserving encrypted storage. SQLx moves to 0.9 to resolve the shared SQLite native-link dependency; PostgreSQL remains the server database. Existing tests must continue to reject a wrong SQLCipher key, tampered ciphertext and replayed messages.
