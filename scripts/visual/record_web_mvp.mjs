@@ -42,7 +42,7 @@ try{
     const id=crypto.randomUUID();await type('#conversationId',id);
     await page.locator('#secretGroup').setChecked(kind==='group');
     if(kind==='group')await type('#secretMembers',f.peer_id);
-    await page.locator('#enableSecret').click();await page.locator('#chatStatus').getByText('Secret Chat enabled • hybrid post-quantum suite',{exact:true}).waitFor();await pause();
+    await page.locator('#enableSecret').click();await page.locator('#chatStatus').filter({hasText:'Secret Chat enabled • hybrid post-quantum suite'}).waitFor();await pause();
     const outgoing='Encrypted '+kind+' from Web',incoming='Verified encrypted '+kind+' reply';
     await type('#messageInput',outgoing);
     const sent=page.waitForResponse(r=>r.url().endsWith('/v1/secret/messages/send')&&r.request().method()==='POST');

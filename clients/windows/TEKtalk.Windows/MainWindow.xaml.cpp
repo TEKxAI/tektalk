@@ -167,7 +167,7 @@ IAsyncAction MainWindow::LoadMessages() {
     if(secretBusy_)co_return;secretBusy_=true;auto service=secretService_;auto id=conversation_.Text();
     try {
         Windows::Data::Json::JsonArray list;
-        if(IsSecret()){if(!service)throw hresult_error(E_FAIL,L"Secret Chat Core unavailable");list=co_await service->History(id);}else{list=co_await api_.History(tokens_->access_token,id);} if(conversation_.Text()!=id){secretBusy_=false;co_return;}
+        if(IsSecret()){if(!service)throw hresult_error(E_FAIL,L"Secret Chat Core unavailable");list=co_await service->History(id);}else{list=co_await api_.History(tokens_->access_token,id);} if(!tokens_||secretService_!=service||conversation_.Text()!=id){secretBusy_=false;co_return;}
         messages_.Items().Clear(); hstring preview;
         for(auto const& item:list){auto m=tektalk::ApiClient::ParseMessage(item.GetObject());AppendMessage(m.body,m.sender_id==tokens_->user_id);preview=m.body;}
         status_.Text(Tr(L"SyncedPrefix")+to_hstring(list.Size())+Tr(L"MessagesSuffix")); RememberConversation(preview);
@@ -180,7 +180,7 @@ IAsyncAction MainWindow::SendMessage() {
         Windows::Data::Json::JsonObject row;
         if(IsSecret()){if(!service)throw hresult_error(E_FAIL,L"Secret Chat Core unavailable");row=co_await service->Send(id,draft_.Text());}else{row=co_await api_.Send(tokens_->access_token,id,recipient_.Text(),draft_.Text());}
         auto m=tektalk::ApiClient::ParseMessage(row);
-        if(conversation_.Text()!=id){secretBusy_=false;co_return;}
+        if(!tokens_||secretService_!=service||conversation_.Text()!=id){secretBusy_=false;co_return;}
         AppendMessage(m.body,true); draft_.Text(L""); status_.Text(Tr(L"SentSnowflake")+to_hstring(m.id)); RememberConversation(m.body);
     }catch(hresult_error const& e){status_.Text(e.message());}secretBusy_=false;
 }
