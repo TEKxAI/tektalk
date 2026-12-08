@@ -8,6 +8,12 @@ final class MVPFlowTests: XCTestCase {
         continueAfterFailure = false
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "fixture", withExtension: "json"))
         fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String:String])
+        // Fixture creation precedes the native build. Obtain fresh API auth for
+        // the same peer device now, keeping its independent Rust state intact.
+        let peer=try XCTUnwrap(post("/session",[:]) as? [String:String])
+        XCTAssertEqual(peer["user_id"],fixture["peer_id"])
+        XCTAssertEqual(peer["device_id"],fixture["peer_device_id"])
+        fixture["peer_token"]=try XCTUnwrap(peer["access_token"])
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         #if os(macOS)
@@ -57,7 +63,7 @@ final class MVPFlowTests: XCTestCase {
         }
     }
     private func post(_ path: String, _ body: [String:Any]) throws -> Any {
-        let base=path=="/reply" ? "http://127.0.0.1:8766" : "http://127.0.0.1:8080"
+        let base=(path=="/reply" || path=="/session") ? "http://127.0.0.1:8766" : "http://127.0.0.1:8080"
         var request=URLRequest(url:URL(string:base+path)!)
         request.httpMethod="POST";request.setValue("application/json",forHTTPHeaderField:"Content-Type")
         request.setValue("Bearer "+fixture["peer_token"]!,forHTTPHeaderField:"Authorization")
@@ -67,7 +73,7 @@ final class MVPFlowTests: XCTestCase {
         URLSession.shared.dataTask(with:request){data,r,error in result=data;response=r;failure=error;done.fulfill()}.resume()
         wait(for:[done],timeout:30)
         if let failure {throw failure}
-        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode,200)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode,200,String(data:result ?? Data(),encoding:.utf8) ?? "Missing response")
         return try JSONSerialization.jsonObject(with:try XCTUnwrap(result))
     }
     func testRegisterLogoutLoginAndChat() throws {
