@@ -13,7 +13,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
-from scenario import post
+from scenario import post, peer_session
 
 SUITE = 'TEKTALK_LEVEL3_X25519_MLKEM768_AES256GCMSIV_SHA256'
 
@@ -122,6 +122,18 @@ def verify():
             raise AssertionError('Plaintext downgrade accepted')
         except HTTPError as error: assert error.code == 409
         if kind == 'group':
+            # A slow recording can expire API auth while Core state remains
+            # valid. Renew the same device and prove its chain keeps advancing.
+            mobile=devices[3]
+            before=mobile.send(conversation,'before API reauthentication',policy)
+            assert alice.decrypt(before)=='before API reauthentication'
+            snapshot=mobile.take(lib.tektalk_secret_snapshot_json(mobile.handle))
+            mobile.tokens['access_token']='expired-test-authorization'
+            mobile.tokens=peer_session(dict(peer_phone=phone,password='Learning1234',peer_id=multi['user_id'],peer_device_id=multi['device_id']))
+            assert mobile.take(lib.tektalk_secret_snapshot_json(mobile.handle))==snapshot
+            after=mobile.send(conversation,'after API reauthentication',policy)
+            assert after['counter']==before['counter']+1
+            assert alice.decrypt(after)=='after API reauthentication'
             new_policy = alice.request('/v1/secret/conversations/enable', dict(conversation_id=conversation, kind=kind, member_ids=[bob_tokens['user_id'], multi['user_id']]))
             assert new_policy['epoch'] == policy['epoch'] + 1
             try:
@@ -143,16 +155,21 @@ def verify():
 
 def serve(fixture):
     f = json.loads(fixture.read_text())
-    import base64
-    claims = json.loads(base64.urlsafe_b64decode(f['peer_token'].split('.')[1] + '==='))
-    peer = Device(library(), dict(user_id=f['peer_id'], device_id=claims['device'], access_token=f['peer_token']))
+    peer = Device(library(), peer_session(f))
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_): pass
         def do_GET(self):
             self.send_response(200); self.end_headers(); self.wfile.write(b'ready')
         def do_POST(self):
             try:
+                if self.path not in ('/session','/reply'):
+                    self.send_response(404); self.end_headers(); return
                 body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                # Renew only API authorization, never recreate the Core handle.
+                peer.tokens = peer_session(f)
+                if self.path == '/session':
+                    result={k:peer.tokens[k] for k in ('user_id','device_id','access_token')}
+                    self.send_response(200); self.end_headers(); self.wfile.write(encoded(result)); return
                 conversation = body['conversation_id']
                 policy = peer.policy(conversation)
                 peer.inbox(conversation, policy); peer.publish(conversation, policy)
@@ -166,6 +183,7 @@ def serve(fixture):
                 proof.write_text(json.dumps(report, indent=2))
                 self.send_response(200); self.end_headers(); self.wfile.write(json.dumps(dict(verified=True,kind=policy['kind'])).encode())
             except Exception as error:
+                print('Secret recording peer request failed: '+str(error),file=sys.stderr,flush=True)
                 self.send_response(500); self.end_headers(); self.wfile.write(str(error).encode())
     HTTPServer(('127.0.0.1', 8766), Handler).serve_forever()
 

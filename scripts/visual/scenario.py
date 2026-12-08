@@ -27,19 +27,29 @@ def prepare(platform,path):
     f={'platform':platform,'phone':'+849'+suffix,'password':'Learning1234','answer':'hanoi','question':'Favourite city?','conversation':str(uuid.uuid4()),'outgoing':'Hello from '+platform+' MVP','incoming':'Reply received from the real backend'}
     f['peer_phone']='+848'+suffix
     peer=post('/v1/auth/register',dict(phone=f['peer_phone'],display_name='MVP Peer',password=f['password'],security_question=f['question'],security_answer=f['answer'],device_name='recording-peer'))
-    f['peer_id']=peer['user_id'];f['peer_token']=peer['access_token']
+    f['peer_id']=peer['user_id'];f['peer_device_id']=peer['device_id'];f['peer_token']=peer['access_token']
     path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(f));return f
 
+def peer_session(f):
+    # Reauthenticate the existing trusted test device after slow native builds.
+    # Its Rust identity, sender chains and counters must remain unchanged.
+    result=post('/v1/auth/login',dict(phone=f['peer_phone'],password=f['password'],device_id=f['peer_device_id'],device_name='recording-peer'))
+    assert result.get('status')=='authenticated', 'Peer device is no longer trusted'
+    tokens=result['tokens']
+    assert tokens['user_id']==f['peer_id'] and tokens['device_id']==f['peer_device_id'], 'Peer identity changed during authentication'
+    return tokens
+
 def verify_reply(f):
+    token=peer_session(f)['access_token']
     for _ in range(30):
-        rows=post('/v1/chat/messages/history',{'conversation_id':f['conversation'],'limit':50},f['peer_token'])
+        rows=post('/v1/chat/messages/history',{'conversation_id':f['conversation'],'limit':50},token)
         matches=[r for r in rows if r['body']==f['outgoing']]
         if matches:break
         time.sleep(1)
     else:raise RuntimeError('Outgoing message was not persisted/visible to recipient')
     sent=matches[0]
-    reply=post('/v1/chat/messages/send',{'conversation_id':f['conversation'],'recipient_id':sent['sender_id'],'client_message_id':str(uuid.uuid4()),'text':f['incoming']},f['peer_token'])['message']
-    rows=post('/v1/chat/messages/history',{'conversation_id':f['conversation'],'limit':50},f['peer_token'])
+    reply=post('/v1/chat/messages/send',{'conversation_id':f['conversation'],'recipient_id':sent['sender_id'],'client_message_id':str(uuid.uuid4()),'text':f['incoming']},token)['message']
+    rows=post('/v1/chat/messages/history',{'conversation_id':f['conversation'],'limit':50},token)
     assert {f['outgoing'],f['incoming']}.issubset({r['body'] for r in rows})
     report={'platform':f['platform'],'backend':'real Rust API + PostgreSQL','outgoing_persisted':True,'reply_persisted':True,'message_ids':[str(sent['id']),str(reply['id'])]}
     Path('recordings').mkdir(exist_ok=True);Path('recordings/'+f['platform']+'-backend.json').write_text(json.dumps(report,indent=2));return report
