@@ -25,7 +25,8 @@ def backend():
 def prepare(platform,path):
     suffix=str(int(time.time()*1000))[-8:]
     f={'platform':platform,'phone':'+849'+suffix,'password':'Learning1234','answer':'hanoi','question':'Favourite city?','conversation':str(uuid.uuid4()),'outgoing':'Hello from '+platform+' MVP','incoming':'Reply received from the real backend'}
-    peer=post('/v1/auth/register',dict(phone='+848'+suffix,display_name='MVP Peer',password=f['password'],security_question=f['question'],security_answer=f['answer'],device_name='recording-peer'))
+    f['peer_phone']='+848'+suffix
+    peer=post('/v1/auth/register',dict(phone=f['peer_phone'],display_name='MVP Peer',password=f['password'],security_question=f['question'],security_answer=f['answer'],device_name='recording-peer'))
     f['peer_id']=peer['user_id'];f['peer_token']=peer['access_token']
     path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(f));return f
 
@@ -43,7 +44,13 @@ def verify_reply(f):
     report={'platform':f['platform'],'backend':'real Rust API + PostgreSQL','outgoing_persisted':True,'reply_persisted':True,'message_ids':[str(sent['id']),str(reply['id'])]}
     Path('recordings').mkdir(exist_ok=True);Path('recordings/'+f['platform']+'-backend.json').write_text(json.dumps(report,indent=2));return report
 def verify_existing(f):
-    rows=post('/v1/chat/messages/history',{'conversation_id':f['conversation'],'limit':50},f['peer_token'])
+    # Native builds plus UI flows can outlive the fixture's 15-minute token.
+    # Authenticate a separate verifier device through the normal login and
+    # security-question flow; keep the recorded UI/Secret peer session intact.
+    login=post('/v1/auth/login',dict(phone=f['peer_phone'],password=f['password'],device_name='recording-verifier'))
+    verifier=post('/v1/auth/device/verify',dict(challenge_id=login['challenge_id'],answer=f['answer']))
+    assert verifier['user_id']==f['peer_id'], 'Verifier authenticated the wrong peer account'
+    rows=post('/v1/chat/messages/history',{'conversation_id':f['conversation'],'limit':50},verifier['access_token'])
     assert {f['outgoing'],f['incoming']}.issubset({r['body'] for r in rows})
     report={'platform':f['platform'],'backend':'real Rust API + PostgreSQL','outgoing_persisted':True,'reply_persisted':True}
     Path('recordings/'+f['platform']+'-backend.json').write_text(json.dumps(report,indent=2))
