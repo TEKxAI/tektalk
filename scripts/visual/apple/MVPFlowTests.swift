@@ -116,7 +116,6 @@ final class MVPFlowTests: XCTestCase {
         XCTAssertTrue(received.waitForExistence(timeout:30))
         XCTAssertTrue(received.isHittable, "Reply is outside the visible chat")
         received.tap()
-        #if os(iOS)
         // Exercise the visible opt-in with a real independent Rust Core peer.
         tap("chat.secret")
         for kind in ["one_to_one", "group"] {
@@ -125,24 +124,24 @@ final class MVPFlowTests: XCTestCase {
             if kind=="group" { tap("chat.secret.group");fill("chat.secret.members",f["peer_id"]!) }
             tap("chat.secret.enable")
             XCTAssertTrue(app.staticTexts["Secret Chat enabled • hybrid post-quantum suite"].firstMatch.waitForExistence(timeout:30), "Secret Chat initialization failed: \(app.debugDescription)")
-            let outgoing="Encrypted "+kind+" from iOS"
+            let outgoing="Encrypted "+kind+" from Apple"
             let incoming="Verified encrypted "+kind+" reply"
             fill("chat.draft",outgoing);tap("chat.send")
             XCTAssertTrue(app.staticTexts[outgoing].firstMatch.waitForExistence(timeout:30), "Encrypted send failed: \(app.debugDescription)")
-            _=try post("/reply",["conversation_id":conversation,"outgoing":outgoing,"incoming":incoming])
+            let reply=try XCTUnwrap(post("/reply",["conversation_id":conversation,"outgoing":outgoing,"incoming":incoming]) as? [String:Any])
+            XCTAssertEqual(reply["kind"] as? String,kind,"The UI enabled the wrong Secret conversation kind")
             tap("chat.sync")
             XCTAssertTrue(app.staticTexts[incoming].firstMatch.waitForExistence(timeout:30))
             tap("chat.sync")
             XCTAssertTrue(app.staticTexts[incoming].firstMatch.waitForExistence(timeout:30))
             Thread.sleep(forTimeInterval:2)
         }
-        #endif
         #if os(macOS)
         fill("chat.draft","Draft preserved across tabs")
         tap("tab.ai");tap("tab.me");tap("tab.message")
         XCTAssertEqual(element("chat.draft").value as? String,"Draft preserved across tabs")
-        XCTAssertTrue(received.isHittable, "History must survive switching tabs")
-        XCTAssertTrue(element("history."+f["conversation"]!).isHittable)
+        XCTAssertTrue(element("chat.messages").staticTexts["Verified encrypted group reply"].firstMatch.isHittable, "Secret history must survive switching tabs")
+        XCTAssertTrue(element("history."+(element("chat.conversation").value as! String)).isHittable)
         #endif
         let proof=XCTAttachment(screenshot:app.screenshot())
         proof.name="visible-bidirectional-chat";proof.lifetime = .keepAlways;add(proof)

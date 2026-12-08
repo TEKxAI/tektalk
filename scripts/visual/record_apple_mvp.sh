@@ -47,6 +47,12 @@ python3 scripts/visual/scenario.py verify-existing --fixture clients/ios/TEKtalk
 python3 -c 'import json,pathlib;pathlib.Path("recordings/ios-flow.json").write_text(json.dumps(dict(platform="ios",registration=True,logout=True,login=True,verification=True,sent_and_received_in_ui=True,secret_one_to_one=True,secret_group=True,secret_history_reload=True)))'
 else
 python3 scripts/visual/scenario.py prepare --platform macos --fixture clients/macos/TEKtalkMacFlowTests/fixture.json
+python3 scripts/visual/secret_peer.py serve --fixture clients/macos/TEKtalkMacFlowTests/fixture.json > recordings/macos-secret-peer.log 2>&1 &
+for attempt in $(seq 1 30); do
+  if curl --fail --silent http://127.0.0.1:8766/ >/dev/null; then break; fi
+  sleep 1
+done
+curl --fail --silent http://127.0.0.1:8766/ >/dev/null
 python3 - <<'FIXTURE'
 import json
 from pathlib import Path
@@ -69,5 +75,5 @@ stop_mac
 trap - EXIT
 cd "$root"
 python3 scripts/visual/scenario.py verify-existing --fixture clients/macos/TEKtalkMacFlowTests/fixture.json
-python3 -c 'import json,pathlib;pathlib.Path("recordings/macos-flow.json").write_text(json.dumps(dict(platform="macos",registration=True,logout=True,login=True,verification=True,sent_and_received_in_ui=True)))'
+python3 -c 'import json,pathlib;pathlib.Path("recordings/macos-flow.json").write_text(json.dumps(dict(platform="macos",registration=True,logout=True,login=True,verification=True,sent_and_received_in_ui=True,secret_one_to_one=True,secret_group=True,secret_history_reload=True)))'
 fi

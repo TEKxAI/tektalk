@@ -1,4 +1,15 @@
 import { translations } from './locales.js';
+import { WebSecret } from './secret.js';
+let secretService;
+const secretConversations = new Set();
+async function secretChat() {
+  if (!secretService) {
+    const tokens=state.tokens; if(!tokens)throw new Error('Authentication required');
+    secretService=WebSecret.open(tokens,apiBase);
+  }
+  return secretService;
+}
+function useSecret(id) { return $('#secretMode').checked || secretConversations.has(id); }
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -145,8 +156,10 @@ function renderSession() {
 function enterSession(tokens) {
   if (!validTokens(tokens)) throw new Error(t('invalidSession'));
   cancelAuthentication(); state.tokens = tokens;
+  secretService=undefined; secretChat().catch(error=>{ if(state.tokens===tokens)showChatError(error); });
   sessionStorage.setItem('tektalk.tokens', JSON.stringify(tokens));
   $('#authForm').reset(); state.mode = 'login'; state.challengeId = null;
+  try{for(const id of JSON.parse(sessionStorage.getItem('tektalk.secret.'+tokens.device_id)||'[]'))secretConversations.add(id);}catch{}
   renderAuthForm(); renderSession(); activateTab('messages');
   $('#conversationId').value = localStorage.getItem('tektalk.conversation') || '';
   $('#recipientId').value = localStorage.getItem('tektalk.recipient') || '';
@@ -187,7 +200,7 @@ async function authenticate(event) {
   }
 }
 function signOut(message = '') {
-  cancelAuthentication(); state.tokens = null; state.sending = false;
+  cancelAuthentication(); secretService?.then(s=>s.close()).catch(()=>{});secretService=undefined;secretConversations.clear();state.tokens = null; state.sending = false;
   recentConversations.clear();
   sessionStorage.removeItem('tektalk.tokens');
   localStorage.removeItem('tektalk.conversation'); localStorage.removeItem('tektalk.recipient');
@@ -230,10 +243,11 @@ function renderHistory() {
   }
 }
 function selectConversation() {
-  const id = $('#conversationId').value.trim(), recipient = $('#recipientId').value.trim();
+  const id = $('#conversationId').value.trim().toLowerCase(), recipient = $('#recipientId').value.trim().toLowerCase();
   if (!uuid.test(id) || !uuid.test(recipient)) throw new Error(t('invalidConversation'));
   if (id !== localStorage.getItem('tektalk.conversation')) $('#messageList').replaceChildren();
   localStorage.setItem('tektalk.conversation', id); localStorage.setItem('tektalk.recipient', recipient);
+  if(secretConversations.has(id))$('#secretMode').checked=true;
   renderHistory(); return {id, recipient};
 }
 function showChatError(error) {
@@ -242,7 +256,7 @@ function showChatError(error) {
 async function syncMessages() {
   if (!state.tokens) return;
   const {id} = selectConversation(), epoch = sessionEpoch;
-  const rows = await request('/v1/chat/messages/history', {method: 'POST', body: JSON.stringify({conversation_id: id, limit: 50})});
+  const rows = useSecret(id) ? await (await secretChat()).history(id) : await request('/v1/chat/messages/history', {method: 'POST', body: JSON.stringify({conversation_id: id, limit: 50})});
   if (epoch !== sessionEpoch || id !== localStorage.getItem('tektalk.conversation')) return;
   $('#messageList').replaceChildren();
   for (const row of rows) appendMessage(row.body, row.sender_id === state.tokens.user_id ? 'outgoing' : 'incoming');
@@ -260,7 +274,7 @@ async function sendMessage(event) {
   const {id, recipient} = selection, epoch = sessionEpoch;
   state.sending = true; updateSendButton();
   try {
-    const result = await request('/v1/chat/messages/send', {method: 'POST', body: JSON.stringify({conversation_id: id, recipient_id: recipient, client_message_id: crypto.randomUUID(), text})});
+    const result = useSecret(id) ? await (await secretChat()).send(id,text) : await request('/v1/chat/messages/send', {method: 'POST', body: JSON.stringify({conversation_id: id, recipient_id: recipient, client_message_id: crypto.randomUUID(), text})});
     if (epoch !== sessionEpoch || id !== localStorage.getItem('tektalk.conversation')) return;
     appendMessage(result.message.body, 'outgoing');
     if (input.value.trim() === text) input.value = '';
@@ -280,7 +294,7 @@ async function restoreSession() {
   try {
     // This authenticated read verifies the cached access token before exposing the host.
     const stored = localStorage.getItem('tektalk.conversation');
-    await request('/v1/chat/messages/history', {method: 'POST', headers: {authorization: 'Bearer ' + cached.access_token}, signal: controller.signal, body: JSON.stringify({conversation_id: uuid.test(stored) ? stored : crypto.randomUUID(), limit: 1})});
+    await request('/v1/chat/messages/history', {method: 'POST', headers: {authorization: 'Bearer ' + cached.access_token}, signal: controller.signal, body: JSON.stringify({conversation_id: crypto.randomUUID(), limit: 1})});
     if (epoch === sessionEpoch) { enterSession(cached); activateTab(destination); }
   } catch {
     if (epoch === sessionEpoch) signOut(t('sessionExpired'));
@@ -290,6 +304,15 @@ async function restoreSession() {
   }
 }
 
+$('#secretSettings').addEventListener('click',()=>{const panel=$('#secretControls');panel.hidden=!panel.hidden;$('#secretSettings').setAttribute('aria-expanded',String(!panel.hidden));});
+$('#secretMode').addEventListener('change',()=>{if(secretConversations.has($('#conversationId').value.trim().toLowerCase()))$('#secretMode').checked=true;});
+$('#enableSecret').addEventListener('click',async()=>{
+  if(!state.tokens || state.sending)return;const epoch=sessionEpoch;state.sending=true;updateSendButton();
+  try{const {id,recipient}=selectConversation();const members=$('#secretMembers').value.split(',').map(v=>v.trim()).filter(Boolean);if(members.some(m=>!uuid.test(m)))throw new Error(t('invalidConversation'));
+    await (await secretChat()).enable(id,$('#secretGroup').checked?'group':'one_to_one',[...new Set([recipient,...members])]);
+    if(epoch!==sessionEpoch)return;secretConversations.add(id);$('#secretMode').checked=true;sessionStorage.setItem('tektalk.secret.'+state.tokens.device_id,JSON.stringify([...secretConversations]));$('#messageList').replaceChildren();$('#chatStatus').textContent=t('secretReady');
+  }catch(error){if(epoch===sessionEpoch)showChatError(error);}finally{if(epoch===sessionEpoch){state.sending=false;updateSendButton();}}
+});
 $('#signOutButton').addEventListener('click', () => signOut());
 $('#themeButton').addEventListener('click', () => setTheme({system: 'light', light: 'dark', dark: 'system'}[state.theme]));
 $('#languageButton').addEventListener('click', () => { state.locale = state.locale === 'vi' ? 'en' : 'vi'; localStorage.setItem('tektalk.locale', state.locale); translate(); });

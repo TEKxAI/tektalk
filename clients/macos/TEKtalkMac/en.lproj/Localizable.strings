@@ -37,3 +37,9 @@
 "profile.connected" = "Connected";
 "profile.fallback" = "Fallback";
 
+
+"secret.chat" = "Secret Chat";
+"secret.group" = "Group";
+"secret.members" = "Additional member UUIDs, separated by commas";
+"secret.enable" = "Enable Secret Chat";
+"secret.ready" = "Secret Chat enabled • hybrid post-quantum suite";

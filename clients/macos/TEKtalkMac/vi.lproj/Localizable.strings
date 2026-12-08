@@ -37,3 +37,9 @@
 "profile.connected" = "Đã kết nối";
 "profile.fallback" = "Dự phòng";
 
+
+"secret.chat" = "Trò chuyện bí mật";
+"secret.group" = "Nhóm";
+"secret.members" = "UUID thành viên bổ sung, phân cách bằng dấu phẩy";
+"secret.enable" = "Bật trò chuyện bí mật";
+"secret.ready" = "Secret Chat enabled • hybrid post-quantum suite";

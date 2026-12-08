@@ -25,3 +25,7 @@ make web-dev
 Open <http://localhost:5173/>. The development server calls `http://localhost:8080` by default. Override it with `?api=https://your-api.example`.
 
 No npm installation or frontend build is required. Validate the client with `make web-check`.
+
+## Secret Chat Core
+
+Run `bash scripts/build-core-web.sh` before serving this directory. Secret Chat uses the same Rust Core as native clients, compiled to WebAssembly; private keys and plaintext stay in the browser. A non-extractable WebCrypto AES-GCM key protects Core snapshots in IndexedDB. A damaged snapshot or missing Core fails closed. Enable Secret Chat explicitly for a 1-1 or group conversation after the other member has signed in on a Secret-capable client. CI records encrypted send, independent native-Core decrypt/reply and history reload.

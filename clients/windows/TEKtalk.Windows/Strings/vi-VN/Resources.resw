@@ -41,4 +41,9 @@
   <data name="DirectConversation" xml:space="preserve"><value>Cuộc trò chuyện</value></data>
   <data name="ConversationUuid" xml:space="preserve"><value>UUID cuộc trò chuyện</value></data>
   <data name="RecipientUuid" xml:space="preserve"><value>UUID người nhận</value></data>
+<data name="SecretChat" xml:space="preserve"><value>Trò chuyện bí mật</value></data>
+<data name="SecretGroup" xml:space="preserve"><value>Nhóm</value></data>
+<data name="SecretEnable" xml:space="preserve"><value>Bật trò chuyện bí mật</value></data>
+<data name="SecretMembers" xml:space="preserve"><value>UUID thành viên bổ sung, phân cách bằng dấu phẩy</value></data>
+<data name="SecretReady" xml:space="preserve"><value>Secret Chat enabled • hybrid post-quantum suite</value></data>
 </root>

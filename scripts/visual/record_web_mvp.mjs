@@ -37,7 +37,24 @@ try{
   const nav=await page.locator('.rail').boundingBox(), sidebar=await page.locator('.sidebar').boundingBox();
   assert.ok(nav && sidebar && Math.abs(nav.y+nav.height-sidebar.y-sidebar.height)<1);
   await page.reload();await page.locator('#syncHistory').click();await page.locator('.message').getByText(f.outgoing,{exact:true}).waitFor();await page.locator('.message').getByText(f.incoming,{exact:true}).waitFor();await pause();
-  await fs.writeFile('recordings/web-backend.json',JSON.stringify({platform:'web',registration:true,logout:true,login:true,device_verification:true,outgoing_persisted:true,reply_visible_after_reload:true},null,2));complete=true;
+  await page.locator('#secretSettings').click();await page.locator('#secretMode').check();
+  for(const kind of ['one_to_one','group']){
+    const id=crypto.randomUUID();await type('#conversationId',id);
+    await page.locator('#secretGroup').setChecked(kind==='group');
+    if(kind==='group')await type('#secretMembers',f.peer_id);
+    await page.locator('#enableSecret').click();await page.locator('#chatStatus').filter({hasText:'Secret Chat enabled • hybrid post-quantum suite'}).waitFor();await pause();
+    const outgoing='Encrypted '+kind+' from Web',incoming='Verified encrypted '+kind+' reply';
+    await type('#messageInput',outgoing);
+    const sent=page.waitForResponse(r=>r.url().endsWith('/v1/secret/messages/send')&&r.request().method()==='POST');
+    await page.locator('#sendButton').click();const response=await sent;assert.ok(response.ok(),await response.text());
+    const body=response.request().postDataJSON();assert.equal(body.text,undefined);assert.ok(Array.isArray(body.ciphertext));
+    await page.locator('.message').getByText(outgoing,{exact:true}).waitFor();await pause();
+    const reply=await api.post('http://127.0.0.1:8766/reply',{data:{conversation_id:id,outgoing,incoming}});assert.ok(reply.ok(),await reply.text());assert.equal((await reply.json()).kind,kind);
+    await page.locator('#syncHistory').click();await page.locator('.message').getByText(incoming,{exact:true}).waitFor();await pause();
+    await page.reload();await page.locator('#syncHistory').click();await page.locator('.message').getByText(outgoing,{exact:true}).waitFor();await page.locator('.message').getByText(incoming,{exact:true}).waitFor();await pause();
+    await page.locator('#secretSettings').click();await page.locator('#secretMode').check();
+  }
+  await fs.writeFile('recordings/web-backend.json',JSON.stringify({platform:'web',registration:true,logout:true,login:true,device_verification:true,outgoing_persisted:true,reply_visible_after_reload:true,secret_one_to_one:true,secret_group:true,secret_history_reload:true},null,2));complete=true;
 }finally{
   await context.close();await video.saveAs('recordings/web.webm');await api.dispose();await browser.close();
   if(!complete)console.error('Recording retained for diagnostics; flow is incomplete.');

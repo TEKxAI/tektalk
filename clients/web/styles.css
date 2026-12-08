@@ -44,3 +44,7 @@ dl{margin:16px 0}dl>div{display:flex;justify-content:space-between;gap:20px;padd
 }
 @media(max-width:480px){.chat-controls{grid-template-columns:1fr;gap:8px}.chat-controls label>span{margin-bottom:3px}.chat-controls input{padding:6px 8px}.chat-header button{max-width:130px}.message{max-width:90%}dl>div{display:block}dd{text-align:left;margin-top:4px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+.secret-controls{display:flex;align-items:center;gap:12px;padding:8px 20px;flex-wrap:wrap}.secret-controls label{display:flex;align-items:center;gap:6px}.secret-controls input[type=checkbox]{width:auto}.secret-controls #secretMembers{flex:1;min-width:160px}
+
+#secretSettings{min-width:44px;padding:8px;flex-shrink:0}.chat-header button[aria-expanded=true]{background:var(--tek-primary-container);color:var(--tek-on-primary-container)}

@@ -42,11 +42,22 @@ jobs:
         with: {cache-on-failure: true}
       - uses: ankane/setup-postgres@v1
         with: {user: chat, database: chat}
+      - name: Build browser Rust Secret Chat Core
+        run: bash scripts/build-core-web.sh
+      - run: node scripts/visual/test_web_secret_core.mjs
       - run: cargo build --release -p chat-server -p tektalk-client-core
       - run: python3 scripts/visual/scenario.py backend
       - name: Verify real Secret Chat across accounts and devices
         run: python3 scripts/visual/secret_peer.py verify
       - run: python3 scripts/visual/scenario.py prepare --platform web --fixture build/visual-fixtures/web.json
+      - name: Start independent encrypted-message peer
+        run: |
+          python3 scripts/visual/secret_peer.py serve --fixture build/visual-fixtures/web.json > recordings/web-secret-peer.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8766/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8766/ >/dev/null
       - run: npm install --no-save playwright@1.55.1 && npx playwright install --with-deps chromium
       - name: Verify standalone authentication and session boundaries
         run: node scripts/visual/test_web_auth.mjs
@@ -67,6 +78,7 @@ jobs:
             recordings/web.webm
             recordings/*-backend.json
             recordings/secret-api-proof.json
+            recordings/web-secret-*.json
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: failure()
