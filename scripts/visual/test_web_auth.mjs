@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 
 const baseURL = process.env.TEKTALK_WEB_URL || 'http://127.0.0.1:8080';
 const browser = await chromium.launch({ headless: true });
-const tokens = { access_token: 'controlled-test-token', user_id: '11111111-1111-4111-8111-111111111111', device_id: '22222222-2222-4222-8222-222222222222' };
+const tokens = { access_token: 'controlled-test-token', user_id: '9007199254740993', device_id: '22222222-2222-4222-8222-222222222222' };
 const errors = [];
 const json = (route, value, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(value) });
 async function signedOut(page) {
@@ -97,8 +97,8 @@ try {
     await page.locator('[name="challenge_answer"]').fill('hanoi'); await page.locator('#authSubmit').click();
     await page.locator('#appShell').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#authDialog').isVisible(), false);
-    await page.locator('#conversationId').fill('33333333-3333-4333-8333-333333333333');
-    await page.locator('#recipientId').fill('44444444-4444-4444-8444-444444444444');
+    await page.locator('#conversationId').fill('9007199254740994');
+    await page.locator('#recipientId').fill('9007199254740995');
     await page.locator('#messageInput').fill('Private draft');
     await page.locator('#syncHistory').click();
     await page.locator('#authDialog').waitFor({ state: 'visible' });
