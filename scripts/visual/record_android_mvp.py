@@ -3,7 +3,7 @@
 import json,re,subprocess,time,uuid,xml.etree.ElementTree as ET
 from urllib.request import Request,urlopen
 from pathlib import Path
-from scenario import verify_reply
+from scenario import post, peer_session, verify_reply
 f=json.loads(Path('build/visual-fixtures/android.json').read_text())
 def adb(*args,**kw):return subprocess.run(['adb',*args],check=True,**kw)
 def nodes():
@@ -72,7 +72,7 @@ record=subprocess.Popen(['adb','shell','screenrecord','--bit-rate','4000000','--
 try:
     tap('chat.secret')
     for kind in ('one_to_one','group'):
-        conversation=str(uuid.uuid4())
+        conversation=post('/v1/chat/conversations/allocate',{},peer_session(f)['access_token'])['conversation_id']
         fill('chat.conversation',conversation)
         if kind=='group':
             tap('chat.secret.group');fill('chat.secret.members',f['peer_id'])

@@ -42,8 +42,8 @@ final class ClientLogicTests: XCTestCase {
     }
 
     func testChatRequiresValidIdentifiersAndNonBlankMessage() {
-        let id = UUID().uuidString
-        XCTAssertEqual(InputValidator.chat(conversation: "bad", recipient: id, text: "Hello"), "Conversation UUID không hợp lệ")
+        let id = "9007199254740993"
+        XCTAssertEqual(InputValidator.chat(conversation: "bad", recipient: id, text: "Hello"), "Conversation ID không hợp lệ")
         XCTAssertEqual(InputValidator.chat(conversation: id, recipient: id, text: "  "), "Tin nhắn không được để trống")
         XCTAssertNil(InputValidator.chat(conversation: id, recipient: id, text: "Hello"))
     }

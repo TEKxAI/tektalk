@@ -26,9 +26,9 @@
 "core.connected" = "Rust Core đã kết nối";
 "core.fallback" = "Rust Core đang dùng chế độ phát triển dự phòng";
 "message.start_hint" = "Nhập conversation và recipient UUID";
-"message.conversation_uuid" = "Conversation UUID";
-"message.recipient_uuid" = "Recipient UUID";
-"message.invalid_conversation" = "Conversation UUID không hợp lệ";
+"message.conversation_uuid" = "Conversation ID";
+"message.recipient_uuid" = "Recipient ID";
+"message.invalid_conversation" = "Conversation ID không hợp lệ";
 "message.synced_count" = "Đã đồng bộ %lld tin";
 "message.sent_id" = "Đã gửi • ID %lld";
 "profile.user" = "Người dùng";

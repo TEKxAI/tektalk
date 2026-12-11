@@ -7,8 +7,8 @@ final class ClientLogicTests: XCTestCase {
         XCTAssertNil(Validation.auth(mode: .login, phone: "+84912345678", password: "StrongPass1", name: "", question: "", answer: ""))
     }
     func testChatValidatesUUIDAndBody() {
-        let id = UUID().uuidString
-        XCTAssertNil(Validation.chat(conversation: id, recipient: UUID().uuidString, text: "hello"))
+        let id = "9007199254740993"
+        XCTAssertNil(Validation.chat(conversation: id, recipient: "9007199254740994", text: "hello"))
         XCTAssertNotNil(Validation.chat(conversation: id, recipient: "bad", text: "hello"))
     }
 }

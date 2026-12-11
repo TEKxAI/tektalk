@@ -26,8 +26,8 @@
 "core.connected" = "Rust Core connected";
 "core.fallback" = "Rust Core development fallback";
 "message.start_hint" = "Enter the conversation and recipient UUIDs";
-"message.conversation_uuid" = "Conversation UUID";
-"message.recipient_uuid" = "Recipient UUID";
+"message.conversation_uuid" = "Conversation ID";
+"message.recipient_uuid" = "Recipient ID";
 "message.invalid_conversation" = "Invalid conversation UUID";
 "message.synced_count" = "Synced %lld messages";
 "message.sent_id" = "Sent • ID %lld";

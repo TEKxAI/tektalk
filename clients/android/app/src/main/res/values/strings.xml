@@ -22,8 +22,8 @@
   <string name="message_direct_conversation">Direct conversation</string>
   <string name="message_ids_hint">Enter the conversation ID and recipient ID</string>
   <string name="message_start_hint">Enter both UUIDs to begin</string>
-  <string name="message_conversation_uuid">Conversation UUID</string>
-  <string name="message_recipient_uuid">Recipient UUID</string>
+  <string name="message_conversation_uuid">Conversation ID</string>
+  <string name="message_recipient_uuid">Recipient ID</string>
   <string name="message_sync_history">Sync history</string>
   <string name="message_compose">Message</string>
   <string name="message_send">Send</string>

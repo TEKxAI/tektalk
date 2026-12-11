@@ -22,8 +22,8 @@
   <string name="message_direct_conversation">Cuộc trò chuyện trực tiếp</string>
   <string name="message_ids_hint">Nhập conversation ID và recipient ID</string>
   <string name="message_start_hint">Nhập hai UUID để bắt đầu</string>
-  <string name="message_conversation_uuid">Conversation UUID</string>
-  <string name="message_recipient_uuid">Recipient UUID</string>
+  <string name="message_conversation_uuid">Conversation ID</string>
+  <string name="message_recipient_uuid">Recipient ID</string>
   <string name="message_sync_history">Đồng bộ lịch sử</string>
   <string name="message_compose">Tin nhắn</string>
   <string name="message_send">Gửi</string>

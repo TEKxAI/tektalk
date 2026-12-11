@@ -7,7 +7,6 @@ const phone = `+849${suffix}`;
 const peerPhone = `+848${suffix}`;
 const password = 'Learning1234';
 const answer = 'hanoi';
-const conversation = crypto.randomUUID();
 
 const browser = await chromium.launch({ headless: true });
 const api = await request.newContext({ baseURL: apiUrl });
@@ -48,6 +47,9 @@ const peerResponse = await api.post('/v1/auth/register', {
 });
 if (!peerResponse.ok()) throw new Error(`Peer registration failed: ${peerResponse.status()}`);
 const peer = await peerResponse.json();
+const allocation = await api.post("/v1/chat/conversations/allocate", {headers: {authorization: "Bearer " + peer.access_token}});
+if (!allocation.ok()) throw new Error("Conversation allocation failed");
+const {conversation_id: conversation} = await allocation.json();
 
 const login = await newPage();
 await login.page.locator('[name="phone"]').fill(phone);

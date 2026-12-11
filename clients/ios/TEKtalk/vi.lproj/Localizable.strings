@@ -26,9 +26,9 @@
 "message.platform" = "Nền tảng OTT";
 "message.api_description" = "Nhắn tin văn bản qua TEKtalk API";
 "message.start_hint" = "Nhập hai UUID để bắt đầu";
-"message.conversation_uuid" = "Conversation UUID";
-"message.recipient_uuid" = "Recipient UUID";
-"message.invalid_conversation" = "Conversation UUID không hợp lệ";
+"message.conversation_uuid" = "Conversation ID";
+"message.recipient_uuid" = "Recipient ID";
+"message.invalid_conversation" = "Conversation ID không hợp lệ";
 "message.synced_count" = "Đã đồng bộ %lld tin";
 "call.not_available" = "Cuộc gọi cần signaling/SFU production";
 "profile.user" = "Người dùng";

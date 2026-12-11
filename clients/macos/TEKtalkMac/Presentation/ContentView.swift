@@ -75,7 +75,7 @@ private struct HostView: View {
                             }
                             if chat.recent.isEmpty { Text(L("message.start_hint")).font(.callout).foregroundStyle(TekDesign.muted) }
                         case .ai: Text(L("ai.plugin_description")).foregroundStyle(TekDesign.muted)
-                        case .me: Text(tokens.user_id.uuidString).font(.caption).foregroundStyle(TekDesign.muted).textSelection(.enabled)
+                        case .me: Text(tokens.user_id).font(.caption).foregroundStyle(TekDesign.muted).textSelection(.enabled)
                         }
                     }.padding(.horizontal, TekDesign.Spacing.lg).padding(.bottom, TekDesign.Spacing.lg)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityIdentifier("sidebar.content")
@@ -138,7 +138,7 @@ private final class DesktopChatState: ObservableObject {
     @Published var busy = false
     var secretConversations: Set<String> = []
     func remember() {
-        guard UUID(uuidString: conversation) != nil else { return }
+        guard validatedSnowflake(conversation) != nil else { return }
         let entry = RecentConversation(id: conversation, recipient: recipient, messages: messages, draft: draft)
         recent.removeAll { $0.id == entry.id }
         recent.insert(entry, at: 0)
@@ -200,37 +200,37 @@ private struct ChatView: View {
         .task { do { try await session.secretChat().registerDevice() } catch { chat.status = error.localizedDescription } }
     }
     @MainActor private func enableSecret() async {
-        guard !chat.busy, let id = UUID(uuidString: chat.conversation), let recipient = UUID(uuidString: chat.recipient) else { return }
+        guard !chat.busy, let id = validatedSnowflake(chat.conversation), let recipient = validatedSnowflake(chat.recipient) else { return }
         chat.busy = true; defer { chat.busy = false }
         do {
-            let members = try chat.secretMembers.split(separator: ",").map { value -> UUID in
-                guard let id = UUID(uuidString: value.trimmingCharacters(in: .whitespaces)) else { throw URLError(.badURL) }; return id
+            let members = try chat.secretMembers.split(separator: ",").map { value -> String in
+                guard let id = validatedSnowflake(value.trimmingCharacters(in: .whitespaces)) else { throw URLError(.badURL) }; return id
             }
             try await session.secretChat().enable(conversation: id, kind: chat.secretGroup ? "group" : "one_to_one", members: Array(Set([recipient] + members)))
             chat.secretConversations.insert(chat.conversation); chat.messages = []; chat.status = L("secret.ready")
         } catch { chat.status = error.localizedDescription }
     }
     @MainActor private func load() async {
-        guard let id = UUID(uuidString: chat.conversation) else { chat.status = L("message.invalid_conversation"); return }
+        guard let id = validatedSnowflake(chat.conversation) else { chat.status = L("message.invalid_conversation"); return }
         guard !chat.busy else { return }; chat.busy = true; defer { chat.busy = false }
         do {
             let rows: [ChatMessage]
             if chat.secretMode || chat.secretConversations.contains(chat.conversation) { rows = try await session.secretChat().history(conversation: id) }
             else { rows = try await session.api.history(token: tokens.access_token, conversation: id) }
-            guard UUID(uuidString: chat.conversation) == id else { return }
+            guard validatedSnowflake(chat.conversation) == id else { return }
             chat.messages = rows; chat.status = String(format: L("message.synced_count"), Int64(rows.count)); chat.remember()
         } catch { chat.status = error.localizedDescription }
     }
     @MainActor private func send() async {
         if let error = Validation.chat(conversation: chat.conversation, recipient: chat.recipient, text: chat.draft) { chat.status = error; return }
-        guard let cid = UUID(uuidString: chat.conversation), let rid = UUID(uuidString: chat.recipient) else { return }
+        guard let cid = validatedSnowflake(chat.conversation), let rid = validatedSnowflake(chat.recipient) else { return }
         guard !chat.busy else { return }; chat.busy = true; defer { chat.busy = false }
         let text = chat.draft; chat.draft = ""
         do {
             let message: ChatMessage
             if chat.secretMode || chat.secretConversations.contains(chat.conversation) { message = try await session.secretChat().send(conversation: cid, text: text) }
             else { message = try await session.api.send(token: tokens.access_token, conversation: cid, recipient: rid, text: text).message }
-            guard UUID(uuidString: chat.conversation) == cid else { return }
+            guard validatedSnowflake(chat.conversation) == cid else { return }
             var unique = Dictionary(chat.messages.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
             unique[message.id] = message
             chat.messages = unique.values.sorted { $0.id < $1.id }
@@ -240,4 +240,4 @@ private struct ChatView: View {
 }
 
 private struct AIView: View { var body: some View { ContentUnavailableView("TEK AI", systemImage: "sparkles", description: Text(L("ai.plugin_description"))) } }
-private struct MeView: View { @EnvironmentObject private var session: SessionStore; let tokens: Tokens; var body: some View { Form { Section("Core Platform") { LabeledContent(L("profile.user"), value: tokens.user_id.uuidString); LabeledContent(L("profile.device"), value: tokens.device_id.uuidString); LabeledContent(L("profile.rust_core"), value: RustCore.shared.isAvailable ? L("profile.connected") : L("profile.fallback")) }; Button(L("auth.sign_out"), role: .destructive) { session.logout() }.accessibilityIdentifier("auth.logout") }.formStyle(.grouped).navigationTitle(L("tab.me")) } }
+private struct MeView: View { @EnvironmentObject private var session: SessionStore; let tokens: Tokens; var body: some View { Form { Section("Core Platform") { LabeledContent(L("profile.user"), value: tokens.user_id); LabeledContent(L("profile.device"), value: tokens.device_id.uuidString); LabeledContent(L("profile.rust_core"), value: RustCore.shared.isAvailable ? L("profile.connected") : L("profile.fallback")) }; Button(L("auth.sign_out"), role: .destructive) { session.logout() }.accessibilityIdentifier("auth.logout") }.formStyle(.grouped).navigationTitle(L("tab.me")) } }

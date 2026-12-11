@@ -26,8 +26,8 @@
 "message.platform" = "OTT Platform";
 "message.api_description" = "Text messaging through the TEKtalk API";
 "message.start_hint" = "Enter both UUIDs to begin";
-"message.conversation_uuid" = "Conversation UUID";
-"message.recipient_uuid" = "Recipient UUID";
+"message.conversation_uuid" = "Conversation ID";
+"message.recipient_uuid" = "Recipient ID";
 "message.invalid_conversation" = "Invalid conversation UUID";
 "message.synced_count" = "Synced %lld messages";
 "call.not_available" = "Calls require production signaling/SFU";

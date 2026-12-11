@@ -25,7 +25,7 @@ peer_response=$(curl --fail --silent --show-error -H 'content-type: application/
   "$base_url/v1/auth/register")
 peer_token=$(printf '%s' "$peer_response" | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')
 peer_id=$(printf '%s' "$peer_response" | sed -n 's/.*"user_id":"\([^"]*\)".*/\1/p')
-conversation_id=$(python3 -c 'import uuid; print(uuid.uuid4())')
+conversation_id=$(curl --fail --silent --show-error -X POST -H "authorization: Bearer $token" "$base_url/v1/chat/conversations/allocate" | python3 -c 'import sys,json; print(json.load(sys.stdin)["conversation_id"])')
 client_message_id=$(python3 -c 'import uuid; print(uuid.uuid4())')
 bundle=$(python3 -c 'import json; print(json.dumps({"suite":"TEKTALK_LEVEL3_X25519_MLKEM768_AES256GCMSIV_SHA256","x25519_public":[1]*32,"ml_kem_768_public":[2]*1184}))')
 curl --fail --silent --show-error -H 'content-type: application/json' -H "authorization: Bearer $token" -d "$bundle" "$base_url/v1/secret/devices/register" >/dev/null

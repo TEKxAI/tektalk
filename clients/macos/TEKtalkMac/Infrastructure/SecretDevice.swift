@@ -15,17 +15,17 @@ final class SecretDevice {
     private typealias Encrypt = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UInt64, UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
     private typealias Decrypt = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
     private func symbol<T>(_ name: String, _ type: T.Type) -> T? { dlsym(library, name).map { unsafeBitCast($0, to: type) } }
-    private init?(user: UUID?, device: UUID?, snapshot: String?) {
+    private init?(user: String?, device: UUID?, snapshot: String?) {
         let path = Bundle.main.privateFrameworksPath.map { $0 + "/libtektalk_client_core.dylib" } ?? "libtektalk_client_core.dylib"
         guard let module = dlopen(path, RTLD_NOW | RTLD_LOCAL) else { return nil }
         library = module; handle = nil
         if let snapshot, let restore = symbol("tektalk_secret_restore_json", Restore.self) { handle = snapshot.withCString { restore($0) } }
         else if let user, let device, let create = symbol("tektalk_secret_device_create", Create.self) {
-            handle = user.uuidString.lowercased().withCString { u in device.uuidString.lowercased().withCString { create(u, $0) } }
+            handle = user.withCString { u in device.uuidString.lowercased().withCString { create(u, $0) } }
         }
         if handle == nil { return nil }
     }
-    convenience init?(userID: UUID, deviceID: UUID) { self.init(user: userID, device: deviceID, snapshot: nil) }
+    convenience init?(userID: String, deviceID: UUID) { self.init(user: userID, device: deviceID, snapshot: nil) }
     convenience init?(snapshot: String) { self.init(user: nil, device: nil, snapshot: snapshot) }
     deinit { symbol("tektalk_secret_device_destroy", Destroy.self)?(handle); dlclose(library) }
     private func take(_ value: UnsafeMutablePointer<CChar>?) -> String? {

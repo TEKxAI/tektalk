@@ -21,12 +21,12 @@ final class NativeCore {
     deinit { tektalkSnowflakeDestroy(generator) }
     var isAvailable: Bool { generator != nil }
     func snowflake() -> Int64? { let value = tektalkSnowflakeNext(generator); return value >= 0 ? value : nil }
-    func secretDevice(userID:UUID,deviceID:UUID)->SecretDevice?{SecretDevice(userID:userID,deviceID:deviceID)}
+    func secretDevice(userID:String,deviceID:UUID)->SecretDevice?{SecretDevice(userID:userID,deviceID:deviceID)}
 }
 
 final class SecretDevice {
     private var handle:UnsafeMutableRawPointer?
-    init?(userID:UUID,deviceID:UUID){handle=userID.uuidString.lowercased().withCString{u in deviceID.uuidString.lowercased().withCString{d in tektalkSecretCreate(u,d)}};if handle==nil{return nil}}
+    init?(userID:String,deviceID:UUID){handle=userID.withCString{u in deviceID.uuidString.lowercased().withCString{d in tektalkSecretCreate(u,d)}};if handle==nil{return nil}}
     init?(snapshot:String){handle=snapshot.withCString{tektalkSecretRestore($0)};if handle==nil{return nil}}
     deinit{tektalkSecretDestroy(handle)}
     private func take(_ value:UnsafeMutablePointer<CChar>?)->String?{guard let value else{return nil};defer{tektalkStringDestroy(value)};return String(cString:value)}

@@ -125,7 +125,8 @@ final class MVPFlowTests: XCTestCase {
         // Exercise the visible opt-in with a real independent Rust Core peer.
         tap("chat.secret")
         for kind in ["one_to_one", "group"] {
-            let conversation=UUID().uuidString.lowercased()
+            let allocation=try XCTUnwrap(post("/v1/chat/conversations/allocate",[:]) as? [String:String])
+            let conversation=try XCTUnwrap(allocation["conversation_id"])
             fill("chat.conversation",conversation)
             if kind=="group" { tap("chat.secret.group");fill("chat.secret.members",f["peer_id"]!) }
             tap("chat.secret.enable")

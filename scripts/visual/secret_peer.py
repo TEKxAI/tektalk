@@ -89,7 +89,7 @@ def verify():
     devices = [alice, bob, carol, Device(lib, multi), Device(lib, second)]
     evidence = []
     for kind, members, recipients in [('one_to_one', [bob_tokens['user_id']], [alice, bob]), ('group', [bob_tokens['user_id'], carol.tokens['user_id'], multi['user_id']], devices)]:
-        conversation = str(uuid.uuid4())
+        conversation = alice.request('/v1/chat/conversations/allocate', {})['conversation_id']
         policy = alice.request('/v1/secret/conversations/enable', dict(conversation_id=conversation, kind=kind, member_ids=members))
         for device in recipients: device.publish(conversation, policy)
         for device in recipients: device.inbox(conversation, policy)

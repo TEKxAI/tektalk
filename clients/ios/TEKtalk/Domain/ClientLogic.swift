@@ -44,8 +44,8 @@ enum InputValidator {
     }
 
     static func chat(conversation: String, recipient: String, text: String) -> String? {
-        guard UUID(uuidString: conversation) != nil else { return "Conversation UUID không hợp lệ" }
-        guard UUID(uuidString: recipient) != nil else { return "Recipient UUID không hợp lệ" }
+        guard validatedSnowflake(conversation) != nil else { return "Conversation ID không hợp lệ" }
+        guard validatedSnowflake(recipient) != nil else { return "Recipient ID không hợp lệ" }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return "Tin nhắn không được để trống"
         }

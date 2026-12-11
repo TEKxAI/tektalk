@@ -27,7 +27,7 @@
   <data name="MessageStartHint" xml:space="preserve"><value>Nhập conversation và recipient UUID</value></data>
   <data name="ComposeMessage" xml:space="preserve"><value>Tin nhắn</value></data>
   <data name="Send" xml:space="preserve"><value>Gửi</value></data>
-  <data name="InvalidConversation" xml:space="preserve"><value>Conversation UUID không hợp lệ</value></data>
+  <data name="InvalidConversation" xml:space="preserve"><value>Conversation ID không hợp lệ</value></data>
   <data name="InvalidMessage" xml:space="preserve"><value>Kiểm tra conversation, recipient và nội dung</value></data>
   <data name="SyncedPrefix" xml:space="preserve"><value>Đã đồng bộ </value></data>
   <data name="MessagesSuffix" xml:space="preserve"><value> tin</value></data>

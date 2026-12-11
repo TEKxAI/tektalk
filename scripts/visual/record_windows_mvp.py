@@ -4,7 +4,7 @@ from urllib.request import Request,urlopen
 from pathlib import Path
 from pywinauto import Application
 from pywinauto.keyboard import send_keys
-from scenario import verify_reply
+from scenario import post, peer_session, verify_reply
 f=json.loads(Path('build/visual-fixtures/windows.json').read_text())
 Path('recordings').mkdir(exist_ok=True)
 peer=subprocess.Popen([sys.executable,'scripts/visual/secret_peer.py','serve','--fixture','build/visual-fixtures/windows.json'],stdout=open('recordings/windows-secret-peer.log','wb'),stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
@@ -59,7 +59,7 @@ try:
     visible(f['incoming']);control('history.'+f['conversation']);time.sleep(3)
     set_toggle('chat.secret',True)
     for kind in ('one_to_one','group'):
-        conversation=str(uuid.uuid4());fill('chat.conversation',conversation)
+        conversation=post('/v1/chat/conversations/allocate',{},peer_session(f)['access_token'])['conversation_id'];fill('chat.conversation',conversation)
         if kind=='group':set_toggle('chat.secret.group',True);fill('chat.secret.members',f['peer_id'])
         tap('chat.secret.enable');visible('Secret Chat enabled • hybrid post-quantum suite',in_chat=False)
         outgoing='Encrypted '+kind+' from Windows';incoming='Verified encrypted '+kind+' reply'

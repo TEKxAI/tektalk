@@ -30,7 +30,7 @@ message MediaReference {
 
 message SendMessageRequest {
   RequestContext context = 1;
-  string conversation_id = 2;
+  int64 conversation_id = 2;
   string client_message_id = 3;
   MessageKind kind = 4;
   string text = 5;
@@ -48,15 +48,15 @@ message SendMessageResponse {
 
 message GetMessagesRequest {
   RequestContext context = 1;
-  string conversation_id = 2;
+  int64 conversation_id = 2;
   int64 before_message_id = 3;
   uint32 limit = 4;
 }
 
 message ChatMessage {
   int64 server_message_id = 1;
-  string conversation_id = 2;
-  string sender_id = 3;
+  int64 conversation_id = 2;
+  int64 sender_id = 3;
   MessageKind kind = 4;
   string text = 5;
   MediaReference media = 6;

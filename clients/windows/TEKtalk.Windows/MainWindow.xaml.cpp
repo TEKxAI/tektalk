@@ -94,7 +94,7 @@ void MainWindow::ShowSidebar(uint32_t index) {
     }
 }
 void MainWindow::RememberConversation(hstring const& preview) {
-    auto id=conversation_.Text(); if(!tektalk::LooksLikeUuid(id.c_str()))return;
+    auto id=conversation_.Text(); if(!tektalk::LooksLikeSnowflake(id.c_str()))return;
     recent_.erase(std::remove_if(recent_.begin(),recent_.end(),[&](auto const& item){return item.id==id;}),recent_.end());
     recent_.insert(recent_.begin(),RecentChat{id,recipient_.Text(),preview}); ShowSidebar(activeTab_);
 }
@@ -123,7 +123,7 @@ void MainWindow::ShowMessage() {
     for(int i=0;i<5;++i) { RowDefinition row; row.Height(i==3?GridLengthHelper::FromValueAndType(1,GridUnitType::Star):GridLengthHelper::Auto()); messageContent_.RowDefinitions().Append(row); }
     auto heading=Text(Tr(L"Message"),28,true); heading.Margin({24,20,24,12}); messageContent_.Children().Append(heading);
     auto setup=StackPanel(); setup.Padding({24,0,24,8}); setup.Spacing(8); Grid::SetRow(setup,1);
-    conversation_=TextBox(); Aid(conversation_,L"chat.conversation"); conversation_.Header(box_value(Tr(L"ConversationUuid")));conversation_.TextChanged([this](auto&&,auto&&){auto value=conversation_.Text();if(tektalk::LooksLikeUuid(value.c_str())){std::wstring normalized(value);std::transform(normalized.begin(),normalized.end(),normalized.begin(),[](wchar_t c){return static_cast<wchar_t>(std::towlower(c));});if(value!=hstring(normalized))conversation_.Text(hstring(normalized));}});
+    conversation_=TextBox(); Aid(conversation_,L"chat.conversation"); conversation_.Header(box_value(Tr(L"ConversationUuid")));conversation_.TextChanged([this](auto&&,auto&&){auto value=conversation_.Text();if(tektalk::LooksLikeSnowflake(value.c_str())){std::wstring normalized(value);std::transform(normalized.begin(),normalized.end(),normalized.begin(),[](wchar_t c){return static_cast<wchar_t>(std::towlower(c));});if(value!=hstring(normalized))conversation_.Text(hstring(normalized));}});
     recipient_=TextBox(); Aid(recipient_,L"chat.recipient"); recipient_.Header(box_value(Tr(L"RecipientUuid")));
     setup.Children().Append(conversation_); setup.Children().Append(recipient_);
     auto secretRow=StackPanel();secretRow.Orientation(Orientation::Horizontal);secretRow.Spacing(8);
@@ -155,15 +155,15 @@ void MainWindow::AppendMessage(hstring const& body,bool mine) {
 bool MainWindow::IsSecret() const {return secretMode_.IsOn()||secretConversations_.contains(std::wstring(conversation_.Text()));}
 IAsyncAction MainWindow::RegisterSecret(){try{auto service=std::make_shared<tektalk::SecretChat>(*tokens_);secretService_=service;co_await service->Register();}catch(hresult_error const&e){status_.Text(e.message());}catch(std::exception const&){status_.Text(L"Secret Chat storage unavailable");}}
 IAsyncAction MainWindow::EnableSecret(){
-    if(secretBusy_||!secretService_||!tektalk::LooksLikeUuid(conversation_.Text().c_str())||!tektalk::LooksLikeUuid(recipient_.Text().c_str()))co_return;
+    if(secretBusy_||!secretService_||!tektalk::LooksLikeSnowflake(conversation_.Text().c_str())||!tektalk::LooksLikeSnowflake(recipient_.Text().c_str()))co_return;
     secretBusy_=true;auto service=secretService_;auto id=conversation_.Text();
     try{Windows::Data::Json::JsonArray members;members.Append(Windows::Data::Json::JsonValue::CreateStringValue(recipient_.Text()));std::wistringstream input(std::wstring(secretMembers_.Text()));std::wstring value;
-        while(std::getline(input,value,L',')){value.erase(std::remove_if(value.begin(),value.end(),iswspace),value.end());if(value.empty())continue;if(!tektalk::LooksLikeUuid(value.c_str()))throw hresult_error(E_INVALIDARG,L"Invalid member UUID");members.Append(Windows::Data::Json::JsonValue::CreateStringValue(value));}
+        while(std::getline(input,value,L',')){value.erase(std::remove_if(value.begin(),value.end(),iswspace),value.end());if(value.empty())continue;if(!tektalk::LooksLikeSnowflake(value.c_str()))throw hresult_error(E_INVALIDARG,L"Invalid member ID");members.Append(Windows::Data::Json::JsonValue::CreateStringValue(value));}
         co_await service->Enable(id,secretGroup_.IsOn()?L"group":L"one_to_one",members);if(tokens_&&service==secretService_&&id==conversation_.Text()){secretConversations_.insert(std::wstring(id));secretMode_.IsOn(true);messages_.Items().Clear();status_.Text(Tr(L"SecretReady"));}
     }catch(hresult_error const&e){status_.Text(e.message());}secretBusy_=false;
 }
 IAsyncAction MainWindow::LoadMessages() {
-    if(!tokens_||!tektalk::LooksLikeUuid(conversation_.Text().c_str())){status_.Text(Tr(L"InvalidConversation"));co_return;}
+    if(!tokens_||!tektalk::LooksLikeSnowflake(conversation_.Text().c_str())){status_.Text(Tr(L"InvalidConversation"));co_return;}
     if(secretBusy_)co_return;secretBusy_=true;auto service=secretService_;auto id=conversation_.Text();
     try {
         Windows::Data::Json::JsonArray list;
@@ -174,7 +174,7 @@ IAsyncAction MainWindow::LoadMessages() {
     }catch(hresult_error const& e){status_.Text(e.message());}secretBusy_=false;
 }
 IAsyncAction MainWindow::SendMessage() {
-    if(!tokens_||!tektalk::LooksLikeUuid(conversation_.Text().c_str())||!tektalk::LooksLikeUuid(recipient_.Text().c_str())||draft_.Text().empty()){status_.Text(Tr(L"InvalidMessage"));co_return;}
+    if(!tokens_||!tektalk::LooksLikeSnowflake(conversation_.Text().c_str())||!tektalk::LooksLikeSnowflake(recipient_.Text().c_str())||draft_.Text().empty()){status_.Text(Tr(L"InvalidMessage"));co_return;}
     if(secretBusy_)co_return;secretBusy_=true;auto service=secretService_;auto id=conversation_.Text();
     try {
         Windows::Data::Json::JsonObject row;
