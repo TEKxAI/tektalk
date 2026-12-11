@@ -49,7 +49,7 @@ impl AccountService for AccountServiceImpl {
     }
 }
 
-pub struct ChatServiceImpl { messages:DashMap<String,Vec<ChatMessage>>,dedup:DashMap<String,i64>,message_ids:Arc<SnowflakeGenerator> }
+pub struct ChatServiceImpl { messages:DashMap<i64,Vec<ChatMessage>>,dedup:DashMap<String,i64>,message_ids:Arc<SnowflakeGenerator> }
 
 impl ChatServiceImpl {
     pub fn new(node_id:u16)->Result<Self,tektalk_client_core::id::IdError>{Ok(Self{messages:DashMap::new(),dedup:DashMap::new(),message_ids:Arc::new(SnowflakeGenerator::new(node_id)?)})}
@@ -59,16 +59,17 @@ impl Default for ChatServiceImpl { fn default()->Self{Self::new(1).expect("defau
 #[tonic::async_trait]
 impl ChatService for ChatServiceImpl {
     async fn send_message(&self,request:Request<SendMessageRequest>)->Result<Response<SendMessageResponse>,Status>{
-        let r=request.into_inner();required(&r.conversation_id,"conversation_id")?;required(&r.client_message_id,"client_message_id")?;
+        let r=request.into_inner();if r.conversation_id <= 0 { return Err(Status::invalid_argument("conversation_id must be positive")); }required(&r.client_message_id,"client_message_id")?;
         let context=r.context.as_ref().ok_or_else(||Status::unauthenticated("request context is required"))?;required(&context.user_id,"user_id")?;
+        let sender_id = context.user_id.parse::<i64>().ok().filter(|id| *id > 0).ok_or_else(|| Status::invalid_argument("user_id must be positive int64"))?;
         validate_message(&r)?;let dedup_key=format!("{}:{}",context.user_id,r.client_message_id);
         if let Some(id)=self.dedup.get(&dedup_key){return Ok(Response::new(SendMessageResponse{client_message_id:r.client_message_id,server_message_id:*id,committed_at_unix_ms:now_ms(),deduplicated:true}));}
         let id=self.message_ids.next_id().map_err(|_|Status::unavailable("message id generation failed"))?;let committed=now_ms();
-        self.messages.entry(r.conversation_id.clone()).or_default().push(ChatMessage{server_message_id:id,conversation_id:r.conversation_id,sender_id:context.user_id.clone(),kind:r.kind,text:r.text,media:r.media,sticker_id:r.sticker_id,committed_at_unix_ms:committed});self.dedup.insert(dedup_key,id);
+        self.messages.entry(r.conversation_id).or_default().push(ChatMessage{server_message_id:id,conversation_id:r.conversation_id,sender_id,kind:r.kind,text:r.text,media:r.media,sticker_id:r.sticker_id,committed_at_unix_ms:committed});self.dedup.insert(dedup_key,id);
         Ok(Response::new(SendMessageResponse{client_message_id:r.client_message_id,server_message_id:id,committed_at_unix_ms:committed,deduplicated:false}))
     }
     async fn get_messages(&self,request:Request<GetMessagesRequest>)->Result<Response<GetMessagesResponse>,Status>{
-        let r=request.into_inner();required(&r.conversation_id,"conversation_id")?;let limit=r.limit.clamp(1,100)as usize;let before=if r.before_message_id<=0{i64::MAX}else{r.before_message_id};
+        let r=request.into_inner();if r.conversation_id <= 0 { return Err(Status::invalid_argument("conversation_id must be positive")); }let limit=r.limit.clamp(1,100)as usize;let before=if r.before_message_id<=0{i64::MAX}else{r.before_message_id};
         let mut messages=self.messages.get(&r.conversation_id).map(|v|v.iter().filter(|m|m.server_message_id<before).rev().take(limit).cloned().collect::<Vec<_>>()).unwrap_or_default();messages.reverse();
         let next_before_message_id=messages.first().map(|m|m.server_message_id).unwrap_or(0);Ok(Response::new(GetMessagesResponse{messages,next_before_message_id}))
     }
@@ -138,7 +139,7 @@ pub fn init_tracing(){let _=tracing_subscriber::fmt().json().with_env_filter(tra
     fn text_message(user_id: &str, client_id: &str, text: &str) -> SendMessageRequest {
         SendMessageRequest {
             context: context(user_id),
-            conversation_id: "conversation-1".into(),
+            conversation_id: 123,
             client_message_id: client_id.into(),
             kind: MessageKind::Text as i32,
             text: text.into(),
@@ -191,21 +192,21 @@ pub fn init_tracing(){let _=tracing_subscriber::fmt().json().with_env_filter(tra
     #[tokio::test]
     async fn chat_is_idempotent_and_paginates_in_chronological_order() {
         let service = ChatServiceImpl::default();
-        let first = service.send_message(Request::new(text_message("u1", "c1", "one"))).await.unwrap().into_inner();
-        let duplicate = service.send_message(Request::new(text_message("u1", "c1", "changed"))).await.unwrap().into_inner();
+        let first = service.send_message(Request::new(text_message("101", "c1", "one"))).await.unwrap().into_inner();
+        let duplicate = service.send_message(Request::new(text_message("101", "c1", "changed"))).await.unwrap().into_inner();
         assert_eq!(duplicate.server_message_id, first.server_message_id);
         assert!(duplicate.deduplicated);
 
-        let second = service.send_message(Request::new(text_message("u1", "c2", "two"))).await.unwrap().into_inner();
-        let third = service.send_message(Request::new(text_message("u1", "c3", "three"))).await.unwrap().into_inner();
+        let second = service.send_message(Request::new(text_message("101", "c2", "two"))).await.unwrap().into_inner();
+        let third = service.send_message(Request::new(text_message("101", "c3", "three"))).await.unwrap().into_inner();
         let page = service.get_messages(Request::new(GetMessagesRequest {
-            conversation_id: "conversation-1".into(), limit: 2, ..Default::default()
+            conversation_id: 123, limit: 2, ..Default::default()
         })).await.unwrap().into_inner();
         assert_eq!(page.messages.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(), ["two", "three"]);
         assert_eq!(page.next_before_message_id, second.server_message_id);
 
         let previous = service.get_messages(Request::new(GetMessagesRequest {
-            conversation_id: "conversation-1".into(), before_message_id: page.next_before_message_id,
+            conversation_id: 123, before_message_id: page.next_before_message_id,
             limit: 1000, ..Default::default()
         })).await.unwrap().into_inner();
         assert_eq!(previous.messages.len(), 1);
@@ -216,8 +217,8 @@ pub fn init_tracing(){let _=tracing_subscriber::fmt().json().with_env_filter(tra
     #[tokio::test]
     async fn chat_deduplication_is_scoped_to_sender() {
         let service = ChatServiceImpl::default();
-        let first = service.send_message(Request::new(text_message("u1", "same-id", "one"))).await.unwrap().into_inner();
-        let second = service.send_message(Request::new(text_message("u2", "same-id", "two"))).await.unwrap().into_inner();
+        let first = service.send_message(Request::new(text_message("101", "same-id", "one"))).await.unwrap().into_inner();
+        let second = service.send_message(Request::new(text_message("102", "same-id", "two"))).await.unwrap().into_inner();
         assert!(!first.deduplicated && !second.deduplicated);
         assert_ne!(first.server_message_id, second.server_message_id);
     }

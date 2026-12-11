@@ -23,6 +23,8 @@ pub enum IdError {
     ClockRegression,
     #[error("Snowflake timestamp range is exhausted")]
     TimestampExhausted,
+    #[error("Snowflake sequence is exhausted for the current millisecond")]
+    SequenceExhausted,
 }
 
 #[derive(Debug, Default)]
@@ -54,7 +56,7 @@ impl SnowflakeGenerator {
             let now_ms = unix_ms()?;
             match self.next_id_at(now_ms) {
                 Ok(id) => return Ok(id),
-                Err(IdError::TimestampExhausted) => thread::yield_now(),
+                Err(IdError::SequenceExhausted) => thread::yield_now(),
                 Err(error) => return Err(error),
             }
         }
@@ -74,7 +76,7 @@ impl SnowflakeGenerator {
         }
         if state.last_ms == unix_ms {
             if state.sequence == MAX_SEQUENCE {
-                return Err(IdError::TimestampExhausted);
+                return Err(IdError::SequenceExhausted);
             }
             state.sequence += 1;
         } else {

@@ -33,10 +33,10 @@ class DomainLogicTest {
         assertNull(AuthValidator.validate(AuthForm(AuthMode.Verify, securityAnswer = "TEK", challengeId = "challenge")))
     }
 
-    @Test fun chatDraftValidatesUuidBlankAndSizeBoundaries() {
-        val valid = ChatDraft("6ba7b810-9dad-11d1-80b4-00c04fd430c8", "6ba7b811-9dad-11d1-80b4-00c04fd430c8", "hello")
+    @Test fun chatDraftValidatesSnowflakeBlankAndSizeBoundaries() {
+        val valid = ChatDraft("9007199254740993", "9007199254740994", "hello")
         assertNull(ChatLogic.validationError(valid))
-        assertEquals("Conversation ID không đúng định dạng UUID", ChatLogic.validationError(valid.copy(conversationId = "room-1")))
+        assertEquals("Conversation ID không đúng định dạng Snowflake", ChatLogic.validationError(valid.copy(conversationId = "room-1")))
         assertEquals("Tin nhắn không được để trống", ChatLogic.validationError(valid.copy(text = "   ")))
         assertEquals("Tin nhắn vượt quá 16384 ký tự", ChatLogic.validationError(valid.copy(text = "x".repeat(16385))))
     }

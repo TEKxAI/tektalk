@@ -39,7 +39,7 @@ try{
   await page.reload();await page.locator('#syncHistory').click();await page.locator('.message').getByText(f.outgoing,{exact:true}).waitFor();await page.locator('.message').getByText(f.incoming,{exact:true}).waitFor();await pause();
   await page.locator('#secretSettings').click();await page.locator('#secretMode').check();
   for(const kind of ['one_to_one','group']){
-    const id=crypto.randomUUID();await type('#conversationId',id);
+    const allocation=await api.post('/v1/chat/conversations/allocate',{headers:{authorization:`Bearer ${f.peer_token}`}});assert.ok(allocation.ok());const id=(await allocation.json()).conversation_id;await type('#conversationId',id);
     await page.locator('#secretGroup').setChecked(kind==='group');
     if(kind==='group')await type('#secretMembers',f.peer_id);
     await page.locator('#enableSecret').click();await page.locator('#chatStatus').filter({hasText:'Secret Chat enabled • hybrid post-quantum suite'}).waitFor();await pause();

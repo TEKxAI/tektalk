@@ -24,10 +24,11 @@ def backend():
     raise RuntimeError('Backend did not become ready')
 def prepare(platform,path):
     suffix=str(int(time.time()*1000))[-8:]
-    f={'platform':platform,'phone':'+849'+suffix,'password':'Learning1234','answer':'hanoi','question':'Favourite city?','conversation':str(uuid.uuid4()),'outgoing':'Hello from '+platform+' MVP','incoming':'Reply received from the real backend'}
+    f={'platform':platform,'phone':'+849'+suffix,'password':'Learning1234','answer':'hanoi','question':'Favourite city?','outgoing':'Hello from '+platform+' MVP','incoming':'Reply received from the real backend'}
     f['peer_phone']='+848'+suffix
     peer=post('/v1/auth/register',dict(phone=f['peer_phone'],display_name='MVP Peer',password=f['password'],security_question=f['question'],security_answer=f['answer'],device_name='recording-peer'))
     f['peer_id']=peer['user_id'];f['peer_device_id']=peer['device_id'];f['peer_token']=peer['access_token']
+    f['conversation']=post('/v1/chat/conversations/allocate',{},f['peer_token'])['conversation_id']
     path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(f));return f
 
 def peer_session(f):

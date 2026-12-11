@@ -62,9 +62,9 @@ pub struct WsQuery {
 
 #[derive(Deserialize, Serialize)]
 struct SendMessage {
-    conversation_id: Uuid,
+    #[serde(with="crate::wire_id")] conversation_id: i64,
     client_message_id: Uuid,
-    recipient_id: Uuid,
+    #[serde(with="crate::wire_id")] recipient_id: i64,
     text: String,
 }
 
@@ -301,6 +301,22 @@ async fn process_frame(
     {
         return Some(None);
     }
+
+    // Only acknowledge the persisted ID, including on an exact retry.
+    let server_id: i64 = match sqlx::query_scalar(
+        "SELECT id FROM messages WHERE sender_id=$1 AND client_message_id=$2 AND conversation_id=$3 AND recipient_id=$4 AND body=$5",
+    )
+    .bind(ticket.user_id)
+    .bind(command.client_message_id)
+    .bind(command.conversation_id)
+    .bind(command.recipient_id)
+    .bind(&command.text)
+    .fetch_optional(&state.db)
+    .await
+    {
+        Ok(Some(id)) => id,
+        _ => return Some(None),
+    };
 
     let body = serde_json::to_vec(&Ack {
         client_message_id: command.client_message_id,

@@ -23,9 +23,9 @@ object AuthValidator {
 object ChatLogic {
     fun validationError(draft: ChatDraft): String? = when {
         draft.conversationId.isBlank() -> "Thiếu conversation ID"
-        !isUuid(draft.conversationId) -> "Conversation ID không đúng định dạng UUID"
+        !isSnowflake(draft.conversationId) -> "Conversation ID không đúng định dạng Snowflake"
         draft.recipientId.isBlank() -> "Thiếu recipient ID"
-        !isUuid(draft.recipientId) -> "Recipient ID không đúng định dạng UUID"
+        !isSnowflake(draft.recipientId) -> "Recipient ID không đúng định dạng Snowflake"
         draft.text.isBlank() -> "Tin nhắn không được để trống"
         draft.text.length > 16_384 -> "Tin nhắn vượt quá 16384 ký tự"
         else -> null
@@ -34,6 +34,6 @@ object ChatLogic {
     fun merge(current: List<Message>, incoming: List<Message>): List<Message> =
         (current + incoming).associateBy(Message::id).values.sortedBy(Message::id)
 
-    private fun isUuid(value: String) = runCatching { java.util.UUID.fromString(value.trim()) }.isSuccess
+    private fun isSnowflake(value: String) = value.toLongOrNull()?.let { it > 0 && it.toString() == value } == true
 }
 

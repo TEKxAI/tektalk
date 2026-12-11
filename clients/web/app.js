@@ -13,6 +13,7 @@ function useSecret(id) { return $('#secretMode').checked || secretConversations.
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
+const snowflake = value => typeof value === "string" && /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const state = {
   locale: localStorage.getItem('tektalk.locale') === 'en' ? 'en' : 'vi',
@@ -140,7 +141,7 @@ function setAuthMode(mode) {
   $('#authError').textContent = ''; renderAuthForm();
 }
 function validTokens(tokens) {
-  return !!(tokens && typeof tokens.access_token === 'string' && tokens.access_token && uuid.test(tokens.user_id) && uuid.test(tokens.device_id));
+  return !!(tokens && typeof tokens.access_token === 'string' && tokens.access_token && snowflake(tokens.user_id) && uuid.test(tokens.device_id));
 }
 function renderSession() {
   const signedIn = !!state.tokens;
@@ -244,7 +245,7 @@ function renderHistory() {
 }
 function selectConversation() {
   const id = $('#conversationId').value.trim().toLowerCase(), recipient = $('#recipientId').value.trim().toLowerCase();
-  if (!uuid.test(id) || !uuid.test(recipient)) throw new Error(t('invalidConversation'));
+  if (!snowflake(id) || !snowflake(recipient)) throw new Error(t('invalidConversation'));
   if (id !== localStorage.getItem('tektalk.conversation')) $('#messageList').replaceChildren();
   localStorage.setItem('tektalk.conversation', id); localStorage.setItem('tektalk.recipient', recipient);
   if(secretConversations.has(id))$('#secretMode').checked=true;
@@ -294,7 +295,7 @@ async function restoreSession() {
   try {
     // This authenticated read verifies the cached access token before exposing the host.
     const stored = localStorage.getItem('tektalk.conversation');
-    await request('/v1/chat/messages/history', {method: 'POST', headers: {authorization: 'Bearer ' + cached.access_token}, signal: controller.signal, body: JSON.stringify({conversation_id: crypto.randomUUID(), limit: 1})});
+    await request('/v1/chat/messages/history', {method: 'POST', headers: {authorization: 'Bearer ' + cached.access_token}, signal: controller.signal, body: JSON.stringify({conversation_id: "1", limit: 1})});
     if (epoch === sessionEpoch) { enterSession(cached); activateTab(destination); }
   } catch {
     if (epoch === sessionEpoch) signOut(t('sessionExpired'));
@@ -308,7 +309,7 @@ $('#secretSettings').addEventListener('click',()=>{const panel=$('#secretControl
 $('#secretMode').addEventListener('change',()=>{if(secretConversations.has($('#conversationId').value.trim().toLowerCase()))$('#secretMode').checked=true;});
 $('#enableSecret').addEventListener('click',async()=>{
   if(!state.tokens || state.sending)return;const epoch=sessionEpoch;state.sending=true;updateSendButton();
-  try{const {id,recipient}=selectConversation();const members=$('#secretMembers').value.split(',').map(v=>v.trim()).filter(Boolean);if(members.some(m=>!uuid.test(m)))throw new Error(t('invalidConversation'));
+  try{const {id,recipient}=selectConversation();const members=$('#secretMembers').value.split(',').map(v=>v.trim()).filter(Boolean);if(members.some(m=>!snowflake(m)))throw new Error(t('invalidConversation'));
     await (await secretChat()).enable(id,$('#secretGroup').checked?'group':'one_to_one',[...new Set([recipient,...members])]);
     if(epoch!==sessionEpoch)return;secretConversations.add(id);$('#secretMode').checked=true;sessionStorage.setItem('tektalk.secret.'+state.tokens.device_id,JSON.stringify([...secretConversations]));$('#messageList').replaceChildren();$('#chatStatus').textContent=t('secretReady');
   }catch(error){if(epoch===sessionEpoch)showChatError(error);}finally{if(epoch===sessionEpoch){state.sending=false;updateSendButton();}}

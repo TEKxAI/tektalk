@@ -9,7 +9,7 @@ final class APIClientTests: XCTestCase {
 
     func testRequestContainsJSONAndBearerToken() throws {
         let client = APIClient(baseURL: URL(string: "https://api.tektalk.test")!)
-        let body = HistoryRequest(conversation_id: UUID(), before_message_id: nil, limit: 50)
+        let body = HistoryRequest(conversation_id: "9007199254740994", before_message_id: nil, limit: 50)
         let request = try client.makeRequest("v1/chat/messages/history", body: body, token: "access-token")
 
         XCTAssertEqual(request.httpMethod, "POST")
@@ -21,10 +21,10 @@ final class APIClientTests: XCTestCase {
     }
 
     func testPostDecodesSuccessfulResponse() async throws {
-        let user = UUID(), device = UUID()
+        let user = "9007199254740993", device = UUID()
         URLProtocolStub.handler = { request in
             XCTAssertEqual(request.url?.path, "/v1/auth/register")
-            let payload = #"{"access_token":"a","refresh_token":"r","user_id":"\#(user.uuidString)","device_id":"\#(device.uuidString)"}"#.data(using: .utf8)!
+            let payload = #"{"access_token":"a","refresh_token":"r","user_id":"\#(user)","device_id":"\#(device.uuidString)"}"#.data(using: .utf8)!
             return (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, payload)
         }
         let client = APIClient(baseURL: URL(string: "https://api.tektalk.test")!, session: stubSession())

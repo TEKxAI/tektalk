@@ -14,11 +14,11 @@ pub struct AppState {
     pub db: PgPool,
     pub redis: redis::Client,
     pub business_channel: Channel,
-    pub online: Arc<DashMap<Uuid, Vec<ClientHandle>>>,
+    pub online: Arc<DashMap<i64, Vec<ClientHandle>>>,
     pub tickets: Arc<DashMap<String, Ticket>>,
     pub message_ids: Arc<SnowflakeGenerator>,
 }
 
 #[derive(Clone)]
-pub struct Ticket { pub user_id: Uuid, pub device_id: Uuid, pub expires_at: Instant, pub server_secret: StaticSecret }
+pub struct Ticket { pub user_id: i64, pub device_id: Uuid, pub expires_at: Instant, pub server_secret: StaticSecret }
 

@@ -23,7 +23,7 @@ import Security
     }
 
     func testOptInSendReceiveReloadAndTamperRejection() async throws {
-        let user = UUID(), device = UUID(), peerID = UUID(), peerDeviceID = UUID(), conversation = UUID()
+        let user = "9007199254740993", device = UUID(), peerID = "9007199254740994", peerDeviceID = UUID(), conversation = "9007199254740995"
         let tokens = Tokens(access_token: "secret-test-token", refresh_token: "r", user_id: user, device_id: device)
         let peer = try XCTUnwrap(SecretDevice(userID: peerID, deviceID: peerDeviceID))
         let encoder = JSONEncoder(), decoder = JSONDecoder()
@@ -37,38 +37,38 @@ import Security
             let output: Any
             switch request.url!.path {
             case "/v1/secret/devices/register":
-                own = CoreBundle(user_id: user.uuidString.lowercased(), device_id: device.uuidString.lowercased(), x25519_public: try XCTUnwrap(input["x25519_public"] as? [UInt8]), ml_kem_768_public: try XCTUnwrap(input["ml_kem_768_public"] as? [UInt8]), suites: [try XCTUnwrap(input["suite"] as? String)])
-                output = ["user_id": user.uuidString, "device_id": device.uuidString, "suite": own!.suites[0], "x25519_public": own!.x25519_public, "ml_kem_768_public": own!.ml_kem_768_public]
+                own = CoreBundle(user_id: user, device_id: device.uuidString.lowercased(), x25519_public: try XCTUnwrap(input["x25519_public"] as? [UInt8]), ml_kem_768_public: try XCTUnwrap(input["ml_kem_768_public"] as? [UInt8]), suites: [try XCTUnwrap(input["suite"] as? String)])
+                output = ["user_id": user, "device_id": device.uuidString, "suite": own!.suites[0], "x25519_public": own!.x25519_public, "ml_kem_768_public": own!.ml_kem_768_public]
             case "/v1/secret/conversations/enable", "/v1/secret/conversations/policy":
-                output = ["conversation_id": conversation.uuidString, "kind": "group", "suite": peerBundle.suites[0], "epoch": 1]
+                output = ["conversation_id": conversation, "kind": "group", "suite": peerBundle.suites[0], "epoch": 1]
             case "/v1/secret/conversations/bundles":
                 output = [own!, peerBundle].map { ["user_id": $0.user_id, "device_id": $0.device_id, "suite": $0.suites[0], "x25519_public": $0.x25519_public, "ml_kem_768_public": $0.ml_kem_768_public] as [String: Any] }
             case "/v1/secret/keys/publish":
                 let packets = try XCTUnwrap(input["packets"] as? [[String: Any]])
                 for packet in packets where (packet["recipient_device_id"] as? String)?.lowercased() == peerDeviceID.uuidString.lowercased() {
                     let wrapped = String(decoding: try JSONSerialization.data(withJSONObject: packet["packet"]!), as: UTF8.self)
-                    XCTAssertTrue(peer.accept(conversation: conversation.uuidString.lowercased(), sender: device.uuidString.lowercased(), kind: "group", epoch: 1, wrapped: wrapped))
+                    XCTAssertTrue(peer.accept(conversation: conversation, sender: device.uuidString.lowercased(), kind: "group", epoch: 1, wrapped: wrapped))
                 }
                 output = ["status": "published", "epoch": 1]
             case "/v1/secret/keys/inbox":
                 let bundles = String(decoding: try encoder.encode([own!]), as: UTF8.self)
-                let packets = try decoder.decode([WrappedSenderKey].self, from: Data(try XCTUnwrap(peer.begin(conversation: conversation.uuidString.lowercased(), kind: "group", epoch: 1, bundles: bundles)).utf8))
-                output = [["conversation_id": conversation.uuidString, "epoch": 1, "sender_device_id": peerDeviceID.uuidString, "recipient_device_id": device.uuidString, "packet": try JSONSerialization.jsonObject(with: encoder.encode(packets[0])), "created_at": "now"]]
+                let packets = try decoder.decode([WrappedSenderKey].self, from: Data(try XCTUnwrap(peer.begin(conversation: conversation, kind: "group", epoch: 1, bundles: bundles)).utf8))
+                output = [["conversation_id": conversation, "epoch": 1, "sender_device_id": peerDeviceID.uuidString, "recipient_device_id": device.uuidString, "packet": try JSONSerialization.jsonObject(with: encoder.encode(packets[0])), "created_at": "now"]]
             case "/v1/secret/messages/send":
                 XCTAssertNil(input["body"]); XCTAssertNil(input["text"])
                 // Match PostgreSQL/serde UUID canonicalization at the real relay boundary.
                 var wire = input; wire["sender_device_id"] = device.uuidString.lowercased()
-                wire["conversation_id"] = conversation.uuidString.lowercased()
+                wire["conversation_id"] = conversation
                 let value = String(decoding: try JSONSerialization.data(withJSONObject: wire), as: UTF8.self)
                 XCTAssertEqual(peer.decrypt(message: value), "outgoing secret")
-                var row = wire; row["id"] = 2; row["sender_id"] = user.uuidString; row["created_at"] = "now"
+                var row = wire; row["id"] = 2; row["sender_id"] = user; row["created_at"] = "now"
                 rows.append(row)
                 output = ["message": row, "deduplicated": false]
             case "/v1/secret/messages/history":
                 if rows.isEmpty {
-                    let value = try XCTUnwrap(peer.encrypt(conversation: conversation.uuidString.lowercased(), epoch: 1, plaintext: "incoming secret"))
+                    let value = try XCTUnwrap(peer.encrypt(conversation: conversation, epoch: 1, plaintext: "incoming secret"))
                     var row = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any])
-                    row["id"] = 1; row["sender_id"] = peerID.uuidString; row["client_message_id"] = UUID().uuidString; row["created_at"] = "now"; rows.append(row)
+                    row["id"] = 1; row["sender_id"] = peerID; row["client_message_id"] = UUID().uuidString; row["created_at"] = "now"; rows.append(row)
                 }
                 if corrupt { rows[0]["ciphertext"] = [UInt8](repeating: 0, count: 32) }
                 output = rows

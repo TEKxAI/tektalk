@@ -5,9 +5,9 @@ use uuid::Uuid;
 use crate::error::{AppError, AppResult};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Claims { pub sub: Uuid, pub device: Uuid, pub exp: usize, pub iat: usize }
+pub struct Claims { pub sub: i64, pub device: Uuid, pub exp: usize, pub iat: usize }
 
-pub fn issue(secret: &str, user_id: Uuid, device_id: Uuid) -> AppResult<String> {
+pub fn issue(secret: &str, user_id: i64, device_id: Uuid) -> AppResult<String> {
     let now = Utc::now();
     let claims = Claims { sub: user_id, device: device_id, iat: now.timestamp() as usize, exp: (now + Duration::minutes(15)).timestamp() as usize };
     encode(&Header::default(), &claims, &EncodingKey::from_secret(secret.as_bytes())).map_err(|e| AppError::Internal(e.into()))
@@ -24,7 +24,7 @@ mod tests {
 
     #[test]
     fn issued_token_round_trips_and_is_bound_to_secret() {
-        let user = Uuid::new_v4();
+        let user = 123_i64;
         let device = Uuid::new_v4();
         let token = issue("a-secret-that-is-long-enough-for-tests", user, device).unwrap();
         let claims = verify("a-secret-that-is-long-enough-for-tests", &token).unwrap();
@@ -38,7 +38,7 @@ mod tests {
     fn token_with_string_expiration_is_rejected() {
         let secret = "a-secret-that-is-long-enough-for-tests";
         let claims = serde_json::json!({
-            "sub": Uuid::new_v4(), "device": Uuid::new_v4(),
+            "sub": 123_i64, "device": Uuid::new_v4(),
             "iat": Utc::now().timestamp(),
             "exp": (Utc::now() + Duration::minutes(15)).timestamp().to_string(),
         });

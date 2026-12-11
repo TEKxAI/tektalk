@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS device_link_challenges (
   platform text NOT NULL CHECK (platform IN ('web', 'macos', 'windows')),
   qr_payload text NOT NULL,
   expires_at timestamptz NOT NULL,
-  approved_user_id uuid REFERENCES users(id),
+  approved_user_id bigint REFERENCES users(id),
   approved_device_id uuid REFERENCES devices(id),
   approved_at timestamptz,
   claimed_at timestamptz,

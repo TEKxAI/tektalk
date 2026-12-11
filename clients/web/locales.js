@@ -60,7 +60,7 @@ export const translations = {
     "cancel": "Hủy",
     "secretChat": "Trò chuyện bí mật",
     "secretGroup": "Nhóm",
-    "secretMembers": "UUID thành viên bổ sung, phân cách bằng dấu phẩy",
+    "secretMembers": "ID thành viên bổ sung, phân cách bằng dấu phẩy",
     "secretEnable": "Bật trò chuyện bí mật",
     "secretReady": "Secret Chat enabled • hybrid post-quantum suite"
   },
@@ -125,7 +125,7 @@ export const translations = {
     "cancel": "Cancel",
     "secretChat": "Secret Chat",
     "secretGroup": "Group",
-    "secretMembers": "Additional member UUIDs, separated by commas",
+    "secretMembers": "Additional member IDs, separated by commas",
     "secretEnable": "Enable Secret Chat",
     "secretReady": "Secret Chat enabled • hybrid post-quantum suite"
   }

@@ -17,7 +17,7 @@ pub struct RegisterBundle {
 
 #[derive(Serialize, FromRow)]
 pub struct PublicBundle {
-    pub user_id: Uuid,
+    #[serde(with="crate::wire_id")] pub user_id: i64,
     pub device_id: Uuid,
     pub suite: String,
     pub x25519_public: Vec<u8>,
@@ -26,17 +26,17 @@ pub struct PublicBundle {
 
 #[derive(Deserialize)]
 pub struct EnableSecretChat {
-    pub conversation_id: Uuid,
+    #[serde(with="crate::wire_id")] pub conversation_id: i64,
     pub kind: String,
     #[serde(default)]
-    pub member_ids: Vec<Uuid>,
+    #[serde(with="crate::wire_id::list")] pub member_ids: Vec<i64>,
 }
 
-#[derive(Deserialize)] pub struct ConversationRequest { pub conversation_id: Uuid }
+#[derive(Deserialize)] pub struct ConversationRequest { #[serde(with="crate::wire_id")] pub conversation_id: i64 }
 
 #[derive(Serialize, FromRow)]
 pub struct SecretPolicy {
-    pub conversation_id: Uuid,
+    #[serde(with="crate::wire_id")] pub conversation_id: i64,
     pub kind: String,
     pub suite: String,
     pub epoch: i64,
@@ -44,7 +44,7 @@ pub struct SecretPolicy {
 
 #[derive(Deserialize)]
 pub struct PublishKeyPackets {
-    pub conversation_id: Uuid,
+    #[serde(with="crate::wire_id")] pub conversation_id: i64,
     pub epoch: i64,
     pub packets: Vec<KeyPacketInput>,
 }
@@ -54,7 +54,7 @@ pub struct KeyPacketInput { pub recipient_device_id: Uuid, pub packet: Value }
 
 #[derive(Serialize, FromRow)]
 pub struct KeyPacket {
-    pub conversation_id: Uuid,
+    #[serde(with="crate::wire_id")] pub conversation_id: i64,
     pub epoch: i64,
     pub sender_device_id: Uuid,
     pub recipient_device_id: Uuid,
@@ -65,7 +65,7 @@ pub struct KeyPacket {
 
 #[derive(Deserialize)]
 pub struct SendCiphertext {
-    pub conversation_id: Uuid,
+    #[serde(with="crate::wire_id")] pub conversation_id: i64,
     pub client_message_id: Uuid,
     pub epoch: i64,
     pub counter: i64,
@@ -79,9 +79,9 @@ fn default_generation()->i64{1}
 #[derive(Serialize, FromRow)]
 pub struct SecretMessage {
     pub id: i64,
-    pub conversation_id: Uuid,
+    #[serde(with="crate::wire_id")] pub conversation_id: i64,
     pub epoch: i64,
-    pub sender_id: Uuid,
+    #[serde(with="crate::wire_id")] pub sender_id: i64,
     pub sender_device_id: Uuid,
     pub client_message_id: Uuid,
     pub counter: i64,
@@ -93,7 +93,7 @@ pub struct SecretMessage {
 
 #[derive(Serialize)] pub struct SendCiphertextResponse { pub message: SecretMessage, pub deduplicated: bool }
 
-async fn require_member(state: &AppState, conversation_id: Uuid, user_id: Uuid) -> AppResult<()> {
+async fn require_member(state: &AppState, conversation_id: i64, user_id: i64) -> AppResult<()> {
     let member = sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM secret_conversation_members WHERE conversation_id=$1 AND user_id=$2 AND left_epoch IS NULL)")
         .bind(conversation_id).bind(user_id).fetch_one(&state.db).await?;
     if !member { return Err(AppError::Unauthorized); }
@@ -123,10 +123,10 @@ pub async fn enable(State(state): State<AppState>, headers: HeaderMap, Json(mut 
         let existing_kind: String = row.get("kind");
         if existing_kind != request.kind { return Err(AppError::Conflict("conversation kind cannot change")); }
         require_member(&state, request.conversation_id, claims.sub).await?;
-        let current: Vec<Uuid> = sqlx::query_scalar("SELECT user_id FROM secret_conversation_members WHERE conversation_id=$1 AND left_epoch IS NULL ORDER BY user_id")
+        let current: Vec<i64> = sqlx::query_scalar("SELECT user_id FROM secret_conversation_members WHERE conversation_id=$1 AND left_epoch IS NULL ORDER BY user_id")
             .bind(request.conversation_id).fetch_all(&mut *tx).await?;
         if current != request.member_ids {
-            if row.get::<Uuid, _>("created_by") != claims.sub { return Err(AppError::Unauthorized); }
+            if row.get::<i64, _>("created_by") != claims.sub { return Err(AppError::Unauthorized); }
             let epoch: i64 = sqlx::query_scalar("UPDATE secret_conversations SET epoch=epoch+1,updated_at=now() WHERE conversation_id=$1 RETURNING epoch").bind(request.conversation_id).fetch_one(&mut *tx).await?;
             sqlx::query("UPDATE secret_conversation_members SET left_epoch=$2 WHERE conversation_id=$1 AND left_epoch IS NULL AND NOT(user_id=ANY($3))").bind(request.conversation_id).bind(epoch).bind(&request.member_ids).execute(&mut *tx).await?;
             for member in &request.member_ids {
@@ -145,7 +145,7 @@ pub async fn enable(State(state): State<AppState>, headers: HeaderMap, Json(mut 
     policy_inner(&state, request.conversation_id, claims.sub).await.map(Json)
 }
 
-async fn policy_inner(state: &AppState, conversation_id: Uuid, user_id: Uuid) -> AppResult<SecretPolicy> {
+async fn policy_inner(state: &AppState, conversation_id: i64, user_id: i64) -> AppResult<SecretPolicy> {
     require_member(state, conversation_id, user_id).await?;
     Ok(sqlx::query_as::<_, SecretPolicy>("SELECT conversation_id,kind,suite,epoch FROM secret_conversations WHERE conversation_id=$1")
         .bind(conversation_id).fetch_one(&state.db).await?)
@@ -199,10 +199,15 @@ pub async fn send(State(state): State<AppState>, headers: HeaderMap, Json(reques
     if request.nonce.len() != 12 { return Err(AppError::Invalid("invalid nonce")); }
     if request.ciphertext.len() < 16 || request.ciphertext.len() > 131_072 { return Err(AppError::Invalid("invalid ciphertext")); }
     let id = state.message_ids.next_id().map_err(|_| AppError::Invalid("message id generation failed"))?;
-    let inserted = sqlx::query("INSERT INTO secret_messages(id,conversation_id,epoch,generation,sender_id,sender_device_id,client_message_id,counter,nonce,ciphertext) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(sender_device_id,client_message_id) DO NOTHING")
+    let inserted = sqlx::query("INSERT INTO secret_messages(id,conversation_id,epoch,generation,sender_id,sender_device_id,client_message_id,counter,nonce,ciphertext) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(sender_id,client_message_id) DO NOTHING")
         .bind(id).bind(request.conversation_id).bind(request.epoch).bind(request.generation).bind(claims.sub).bind(claims.device).bind(request.client_message_id).bind(request.counter).bind(&request.nonce).bind(&request.ciphertext).execute(&state.db).await?.rows_affected() == 1;
-    let message = sqlx::query_as::<_, SecretMessage>("SELECT id,conversation_id,epoch,generation,sender_id,sender_device_id,client_message_id,counter,nonce,ciphertext,created_at FROM secret_messages WHERE sender_device_id=$1 AND client_message_id=$2")
-        .bind(claims.device).bind(request.client_message_id).fetch_one(&state.db).await?;
+    let message = sqlx::query_as::<_, SecretMessage>("SELECT id,conversation_id,epoch,generation,sender_id,sender_device_id,client_message_id,counter,nonce,ciphertext,created_at FROM secret_messages WHERE sender_id=$1 AND client_message_id=$2")
+        .bind(claims.sub).bind(request.client_message_id).fetch_one(&state.db).await?;
+    if !inserted && (message.sender_device_id != claims.device || message.conversation_id != request.conversation_id
+        || message.epoch != request.epoch || message.generation != request.generation
+        || message.counter != request.counter || message.nonce != request.nonce || message.ciphertext != request.ciphertext) {
+        return Err(AppError::Conflict("client message id already used for a different encrypted send"));
+    }
     Ok(Json(SendCiphertextResponse { message, deduplicated: !inserted }))
 }
 
@@ -220,7 +225,7 @@ mod tests {
 
     #[test]
     fn rejects_plaintext_and_wrong_suite_at_the_contract_boundary() {
-        assert!(serde_json::from_value::<SendCiphertext>(serde_json::json!({"conversation_id":Uuid::new_v4(),"client_message_id":Uuid::new_v4(),"epoch":1,"counter":0,"text":"leak"})).is_err());
+        assert!(serde_json::from_value::<SendCiphertext>(serde_json::json!({"conversation_id":"9007199254740993","client_message_id":Uuid::new_v4(),"epoch":1,"counter":0,"text":"leak"})).is_err());
         assert_ne!(SUITE, "X25519_ONLY");
     }
 }
