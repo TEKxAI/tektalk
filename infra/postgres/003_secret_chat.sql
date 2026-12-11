@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS secret_messages (
   nonce bytea NOT NULL,
   ciphertext bytea NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (sender_device_id, client_message_id),
+  UNIQUE (sender_id, client_message_id),
   UNIQUE (conversation_id, epoch, sender_device_id, counter)
 );
 CREATE INDEX IF NOT EXISTS secret_message_history_idx ON secret_messages(conversation_id, id DESC);
